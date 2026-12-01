@@ -1,6 +1,6 @@
 {
-  "version": 36,
-  "exportedAt": "2026-11-23T03:44:29.7639650Z",
+  "version": 37,
+  "exportedAt": "2026-12-01T03:45:15.4035250Z",
   "quests": [
     {
       "id": "sto_ch1_first_job",
@@ -290,7 +290,7 @@
       "id": "sto_ch3_main_street",
       "type": "Chapter",
       "initial": false,
-      "followUp": null,
+      "followUp": "sto_ch4_night_shift",
       "startAfter": null,
       "steps": [
         {
@@ -369,7 +369,8 @@
               "key": "Pet_Mouse",
               "amount": 1.0
             }
-          ]        },
+          ]
+        },
         {
           "id": "cat_joins",
           "checkpoint": true,
@@ -445,6 +446,117 @@
               "type": "Gem",
               "key": "",
               "amount": 30.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sto_ch4_night_shift",
+      "type": "Chapter",
+      "initial": false,
+      "followUp": null,
+      "startAfter": null,
+      "steps": [
+        {
+          "id": "page_four",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "home.board.page",
+            "target": 3.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "things_missing",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ConversationEnded",
+            "key": "Ch4/Missing",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "dog_joins",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "staff.joined.shepherd",
+            "target": 1.0
+          },
+          "rewards": [
+            {
+              "type": "Pet",
+              "key": "Pet_Shepherd",
+              "amount": 1.0
+            }
+          ]
+        },
+        {
+          "id": "security_t1",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "pet.assign.security",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "spot_the_thief",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "event.watch.finished",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "young_raccoon",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ConversationEnded",
+            "key": "Ch4/HungryIntern",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "memo_blame",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "home.board.memo",
+            "target": 5.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "memo_talk",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ConversationEnded",
+            "key": "Ch4/MemoBlame",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "security_t2",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "StateChanged",
+            "key": "watch.stores.count",
+            "target": 3.0
+          },
+          "rewards": [
+            {
+              "type": "Gem",
+              "key": "",
+              "amount": 40.0
             }
           ]
         }

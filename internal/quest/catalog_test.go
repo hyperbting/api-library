@@ -356,3 +356,47 @@ func TestShippedChapterThree(t *testing.T) {
 		}
 	}
 }
+
+// Chapter 4, Night Shift: the follow-up of Chapter 3 (docs/ch4-beat-sheet.md in the Unity repo). The young raccoon's Pet reward
+// comes with his art.
+func TestShippedChapterFour(t *testing.T) {
+	c, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, ok := c.Get("sto_ch3_main_street")
+	if !ok || m.FollowUp != "sto_ch4_night_shift" {
+		t.Fatalf("Chapter 3 follow-up = %q, want sto_ch4_night_shift", m.FollowUp)
+	}
+	d, ok := c.Get("sto_ch4_night_shift")
+	if !ok {
+		t.Fatal("sto_ch4_night_shift missing")
+	}
+	if d.Type != QuestTypeChapter || d.Initial || d.StartAfter != nil || d.FollowUp != "" {
+		t.Fatalf("unexpected start: %+v", d)
+	}
+	want := []string{"page_four", "things_missing", "dog_joins", "security_t1", "spot_the_thief", "young_raccoon", "memo_blame", "memo_talk", "security_t2"}
+	if len(d.Steps) != len(want) {
+		t.Fatalf("%d steps, want %v", len(d.Steps), want)
+	}
+	for i, s := range d.Steps {
+		if s.ID != want[i] {
+			t.Fatalf("step %d = %s, want %s", i, s.ID, want[i])
+		}
+		gems := 0.0
+		if s.ID == "security_t2" {
+			gems = 40
+		}
+		if s.GemReward() != gems {
+			t.Errorf("step %s pays %v gems, want %v", s.ID, s.GemReward(), gems)
+		}
+		for _, r := range s.Rewards {
+			if r.Type == RewardPet && (s.ID != "dog_joins" || r.Key != "Pet_Shepherd") {
+				t.Errorf("step %s grants %s", s.ID, r.Key)
+			}
+		}
+	}
+	if dog := d.Steps[2].Rewards; len(dog) != 1 || dog[0].Type != RewardPet || dog[0].Key != "Pet_Shepherd" {
+		t.Errorf("dog_joins rewards = %v, want Pet_Shepherd", dog)
+	}
+}
