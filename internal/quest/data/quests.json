@@ -1,6 +1,6 @@
 {
-  "version": 37,
-  "exportedAt": "2026-12-01T03:45:15.4035250Z",
+  "version": 38,
+  "exportedAt": "2026-12-01T08:29:51.9559420Z",
   "quests": [
     {
       "id": "sto_ch1_first_job",
@@ -522,7 +522,13 @@
             "key": "Ch4/HungryIntern",
             "target": 1.0
           },
-          "rewards": []
+          "rewards": [
+            {
+              "type": "Pet",
+              "key": "Pet_YoungRaccoon",
+              "amount": 1.0
+            }
+          ]
         },
         {
           "id": "memo_blame",

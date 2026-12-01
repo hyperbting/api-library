@@ -113,6 +113,8 @@ var KnownPets = map[string]bool{
 	"Pet_Otter":   true,
 	"Pet_Penguin": true,
 	"Pet_Mouse":   true,
+	// Chapter 4 story pet (young_raccoon): the Dog's apprentice, Security.
+	"Pet_YoungRaccoon": true,
 }
 
 // Reward mirrors DTO.Quest.GrantedReward in the Unity client ({type, key, amount, itemId, count}).
