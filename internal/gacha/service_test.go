@@ -850,6 +850,63 @@ func TestStoryPetsAreNotInThePool(t *testing.T) {
 	}
 }
 
+// Every known pet has its stars, in the pool or in the given list: a story pet left out would count as 1 star and wear one
+// accessory (found 2026-12-02: the Dog after it left the pool in v12).
+func TestEveryKnownPetHasItsStars(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	inPool := map[string]bool{}
+	for _, p := range cat.Pets {
+		inPool[p.Address] = true
+	}
+	for addr := range grant.KnownPets {
+		if !inPool[addr] && cat.GivenPets[addr] == 0 {
+			t.Errorf("%s has no stars: add it to pool.json, pets or givenPets", addr)
+		}
+	}
+	// As in the Unity client's PetAttributes.
+	want := map[string]int{"Pet_Tortoise": 1, "Pet_Parrot": 3, "Pet_Mouse": 2, "Pet_Exotic": 3, "Pet_Shepherd": 3, "Pet_YoungRaccoon": 2, "Pet_Sloth": 3, "Pet_Nobody": 1}
+	for addr, stars := range want {
+		if got := cat.petStars(addr); got != stars {
+			t.Errorf("%s: %d stars, want %d", addr, got, stars)
+		}
+	}
+}
+
+func TestGivenPetStarsSetAccessorySlots(t *testing.T) {
+	f := newFixture(t)
+	f.cat.GivenPets = map[string]int{"Pet_YoungRaccoon": 2}
+	f.giveReward("u", "gift", grant.Reward{Type: grant.RewardPet, Key: "Pet_YoungRaccoon", Amount: 1})
+	for _, p := range f.state("u").Pets {
+		if p.ID == "Pet_YoungRaccoon" {
+			if p.Stars != 2 || p.MaxAccessories != 2 {
+				t.Fatalf("%+v", p)
+			}
+			return
+		}
+	}
+	t.Fatal("the pet is not listed")
+}
+
+func TestCatalogRejectsBadGivenPets(t *testing.T) {
+	for name, bad := range map[string]map[string]int{
+		"unknown":     {"Pet_Dragon": 1},
+		"stars":       {"Pet_Parrot": 6},
+		"in the pool": {"Pet_Sloth": 3},
+	} {
+		cat, err := LoadCatalog()
+		if err != nil {
+			t.Fatal(err)
+		}
+		cat.GivenPets = bad
+		if err := cat.validate(); err == nil {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
 // The kimono Exotic left the pool for the story (catalog v36); the gacha draws its own Exotic Shorthair instead (pool v11), in
 // pool 2 and known to the grants.
 func TestGachaExoticIsInPoolTwo(t *testing.T) {

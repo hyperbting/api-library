@@ -37,6 +37,9 @@ type Catalog struct {
 	Rows        map[Row]*RowConfig `json:"rows"`
 	Pets        []PetDef           `json:"pets"`
 	Accessories []AccessoryDef     `json:"accessories"`
+	// GivenPets: the pets that are never drawn (story grants, tutorial pets) and their stars, by address. A pet in neither
+	// list counts as 1 star. Mirrors PetAttributes in the Unity client.
+	GivenPets map[string]int `json:"givenPets,omitempty"`
 
 	petsByTier map[int][]*PetDef
 	accsByTier map[int][]*AccessoryDef
@@ -105,6 +108,19 @@ type AccessoryDef struct {
 }
 
 var validSlots = map[string]bool{"Hat": true, "Face": true, "Neck": true, "Torso": true, "Waist": true, "Back": true, "Butt": true, "Tail": true, "Held": true}
+
+// petStars: the stars of an owned pet by its address, the pool's or the given list's; 1 for any other.
+func (c *Catalog) petStars(addr string) int {
+	for i := range c.Pets {
+		if c.Pets[i].Address == addr {
+			return c.Pets[i].Stars
+		}
+	}
+	if stars := c.GivenPets[addr]; stars > 0 {
+		return stars
+	}
+	return 1
+}
 
 // poolUnlocked reports whether a pet pool is open for this player: pool 1 always, a later pool once a grant carries
 // its Unlock reward ("gacha_pool_2", ...).
@@ -240,6 +256,19 @@ func (c *Catalog) validate() error {
 		}
 		c.pets[p.ID] = p
 		c.petsByTier[p.Stars] = append(c.petsByTier[p.Stars], p)
+	}
+	for addr, stars := range c.GivenPets {
+		if !grant.KnownPets[addr] {
+			return fmt.Errorf("given pet %q is not a known pet (grant.KnownPets)", addr)
+		}
+		if stars < 1 || stars > 5 {
+			return fmt.Errorf("given pet %s: %d stars", addr, stars)
+		}
+		for i := range c.Pets {
+			if c.Pets[i].Address == addr {
+				return fmt.Errorf("given pet %s is in the pool as well", addr)
+			}
+		}
 	}
 	for _, id := range chars.FirstDraw {
 		if c.pets[id] == nil {

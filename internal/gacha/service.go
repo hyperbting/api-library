@@ -152,13 +152,7 @@ func (s *service) state(d *Doc, g *gem.Doc, grants *grant.Doc, now time.Time) St
 		}
 	}
 	for _, addr := range pet.Owned(grants) {
-		stars := 1 // pets outside the pool (the starter Tortoise) are 1-star
-		for _, p := range s.cat.Pets {
-			if p.Address == addr {
-				stars = p.Stars
-				break
-			}
-		}
+		stars := s.cat.petStars(addr)
 		st.Pets = append(st.Pets, OwnedPet{ID: addr, Stars: stars, MaxAccessories: stars})
 	}
 	return st

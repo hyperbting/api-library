@@ -1,5 +1,5 @@
 {
-  "version": 12,
+  "version": 13,
   "rows": {
     "character": {
       "freeIntervalSeconds": 14400,
@@ -57,6 +57,7 @@
     { "id": "Pet_Cheetah", "address": "Pet_Cheetah", "species": "Cheetah", "stars": 3, "category": "Feline", "role": "Advertiser", "pool": 2, "maxStars": 4 },
     { "id": "Pet_Doberman", "address": "Pet_Doberman", "species": "Doberman", "stars": 3, "category": "Canine", "role": "Security", "pool": 2, "maxStars": 5 }
   ],
+  "givenPets": { "Pet_Tortoise": 1, "Pet_Turtle": 1, "Pet_Wani": 1, "Pet_Raccoon": 1, "Pet_Owl": 2, "Pet_Parrot": 3, "Pet_Otter": 1, "Pet_Penguin": 1, "Pet_Mouse": 2, "Pet_Exotic": 3, "Pet_Shepherd": 3, "Pet_YoungRaccoon": 2 },
   "accessories": [
     { "id": "acc_hat_straw", "slot": "Hat", "rarity": "Common", "fits": ["all"] },
     { "id": "acc_hat_flower", "slot": "Hat", "rarity": "Common", "fits": ["all"] },
