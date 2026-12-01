@@ -1,6 +1,6 @@
 {
-  "version": 38,
-  "exportedAt": "2026-12-01T08:29:51.9559420Z",
+  "version": 39,
+  "exportedAt": "2026-12-01T15:38:10.8025600Z",
   "quests": [
     {
       "id": "sto_ch1_first_job",
@@ -994,6 +994,44 @@
               "amount": 10.0
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "tut_ch3_pool2",
+      "type": "Tutorial",
+      "initial": false,
+      "followUp": null,
+      "startAfter": {
+        "quest": "sto_ch3_main_street",
+        "step": "open_arcade"
+      },
+      "steps": [
+        {
+          "id": "arcade_decor",
+          "checkpoint": true,
+          "condition": {
+            "eventType": "StateChanged",
+            "key": "store.laundromat_arcade.decor.count",
+            "target": 3.0
+          },
+          "rewards": [
+            {
+              "type": "Unlock",
+              "key": "gacha_pool_2",
+              "amount": 1.0
+            }
+          ]
+        },
+        {
+          "id": "new_pets",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "ui.card.read.new_pets",
+            "target": 1.0
+          },
+          "rewards": []
         }
       ]
     },

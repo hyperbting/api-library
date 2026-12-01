@@ -333,8 +333,13 @@ func TestShippedChapterThree(t *testing.T) {
 			break
 		}
 	}
-	if got := c.StartedAfter("sto_ch3_main_street", "open_arcade"); len(got) != 1 || got[0] != "tut_ch3_main_street" {
-		t.Errorf("started after open_arcade = %v, want tut_ch3_main_street", got)
+	if got := c.StartedAfter("sto_ch3_main_street", "open_arcade"); len(got) != 2 || got[0] != "tut_ch3_main_street" || got[1] != "tut_ch3_pool2" {
+		t.Errorf("started after open_arcade = %v, want tut_ch3_main_street and tut_ch3_pool2", got)
+	}
+	if pq, ok := c.Get("tut_ch3_pool2"); !ok || len(pq.Steps) != 2 || !pq.Steps[0].NeedsGrants() ||
+		pq.Steps[0].Condition.Key != "store.laundromat_arcade.decor.count" || pq.Steps[0].Condition.Target != 3 ||
+		len(pq.Steps[0].Rewards) != 1 || !pq.Steps[0].Rewards[0].opensGachaPool() {
+		t.Errorf("tut_ch3_pool2 = %+v, want the third arcade decoration to open pool 2", pq)
 	}
 	if got := c.StartedAfter("tut_ch3_main_street", "arcade_staff"); len(got) != 1 || got[0] != "tut_ch3_tier" {
 		t.Errorf("started after arcade_staff = %v, want tut_ch3_tier", got)

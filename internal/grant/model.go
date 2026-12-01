@@ -78,6 +78,9 @@ var (
 	ErrTooManyGrants = errors.New("too many grants")
 )
 
+// GachaPoolPrefix starts the Unlock key that opens a gacha pool ("gacha_pool_2"); package gacha reads it from the ledger.
+const GachaPoolPrefix = "gacha_pool_"
+
 // StarterPets are owned by every account without a grant.
 var StarterPets = []string{"Pet_Tortoise"}
 

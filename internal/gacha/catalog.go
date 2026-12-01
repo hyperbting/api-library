@@ -87,7 +87,7 @@ type PetDef struct {
 	Category string `json:"category"`
 	Role     string `json:"role"`
 	// Pool: 1 (default) is open from the start; a later pool opens with a grant that carries the Unlock reward
-	// "gacha_pool_<n>" (the quest step that opens it, e.g. in the middle of Chapter 2, or an admin grant).
+	// "gacha_pool_<n>" (a quest step: pool 2 opens at the arcade's third decoration, tut_ch3_pool2).
 	Pool int `json:"pool,omitempty"`
 	// MaxStars: how far the pet can upgrade its stars later (the upgrade is not built, GDD 5.2.2); equal to Stars (or
 	// left out) = fixed stars. Draws top out at 3 stars, so a pet that was a 4 or 5-star keeps that as its ceiling.
@@ -112,7 +112,7 @@ func poolUnlocked(grants *grant.Doc, pool int) bool {
 	if pool <= 1 {
 		return true
 	}
-	key := "gacha_pool_" + strconv.Itoa(pool)
+	key := grant.GachaPoolPrefix + strconv.Itoa(pool)
 	for _, g := range grants.Grants {
 		for _, r := range g.Rewards {
 			if r.Type == grant.RewardUnlock && r.Key == key {

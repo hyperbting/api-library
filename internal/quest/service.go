@@ -145,7 +145,7 @@ func (s *service) apply(doc *QuestsDoc, grants *grant.Doc, def *Definition, req 
 	p.CompletedSteps = append(p.CompletedSteps, step.ID)
 	p.UpdatedAt = now
 	granted := make([]GrantedReward, 0, len(step.Rewards))
-	var gemRewards, warpRewards, petRewards []grant.Reward
+	var gemRewards, warpRewards, petRewards, poolRewards []grant.Reward
 	for _, r := range step.Rewards {
 		// Cash, Pull and Unlock are applied by the client from this list. Gems are the server's: they are
 		// stored as a grant below, and listed here only when this call paid them. A time warp is a grant the
@@ -161,6 +161,12 @@ func (s *service) apply(doc *QuestsDoc, grants *grant.Doc, def *Definition, req 
 			// A pet is a grant too: the ledger is where the server keeps the owned list (package pet).
 			petRewards = append(petRewards, grant.Reward{Type: grant.RewardPet, Key: r.Key, Amount: 1})
 			continue
+		case RewardUnlock:
+			// The gacha reads which pools are open from the ledger (package gacha), so a pool unlock is stored there
+			// as well; the client still gets it in the list below, like any other unlock.
+			if r.opensGachaPool() {
+				poolRewards = append(poolRewards, grant.Reward{Type: grant.RewardUnlock, Key: r.Key, Amount: 1})
+			}
 		}
 		granted = append(granted, GrantedReward(r))
 	}
@@ -196,6 +202,27 @@ func (s *service) apply(doc *QuestsDoc, grants *grant.Doc, def *Definition, req 
 			SourceRef: def.ID + "/" + step.ID,
 			Rewards:   []grant.Reward{pr},
 			CreatedAt: now,
+		})
+		if err != nil {
+			return nil, false, false, err
+		}
+		if added {
+			grants.UpdatedAt = now
+			wroteGrant = true
+		}
+	}
+	for _, ur := range poolRewards {
+		if grants == nil {
+			return nil, false, false, errors.New("quest: a step with a gacha pool was applied without the grants document")
+		}
+		// Claimed: the client has it from this response. Once per account, a reset and replayed quest adds nothing.
+		added, err := grants.Add(grant.Grant{
+			ID:        GemGrantID(def.ID, step.ID) + ":unlock:" + ur.Key,
+			Source:    grant.SourceQuest,
+			SourceRef: def.ID + "/" + step.ID,
+			Rewards:   []grant.Reward{ur},
+			CreatedAt: now,
+			ClaimedAt: &now,
 		})
 		if err != nil {
 			return nil, false, false, err

@@ -4,6 +4,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"api-library/internal/grant"
 )
@@ -48,10 +49,10 @@ type Step struct {
 	Rewards    []Reward  `json:"rewards"`
 }
 
-// NeedsGrants reports that paying the step writes to the grant ledger (gems or a time warp).
+// NeedsGrants reports that paying the step writes to the grant ledger (gems, a time warp, a pet, a gacha pool).
 func (s Step) NeedsGrants() bool {
 	for _, r := range s.Rewards {
-		if r.Type == RewardGem || r.Type == RewardTimeWarp || r.Type == RewardPet {
+		if r.Type == RewardGem || r.Type == RewardTimeWarp || r.Type == RewardPet || r.opensGachaPool() {
 			return true
 		}
 	}
@@ -79,6 +80,11 @@ type Reward struct {
 	Type   RewardType `json:"type"`
 	Key    string     `json:"key"`
 	Amount float64    `json:"amount"`
+}
+
+// opensGachaPool: an Unlock the gacha reads from the grant ledger.
+func (r Reward) opensGachaPool() bool {
+	return r.Type == RewardUnlock && strings.HasPrefix(r.Key, grant.GachaPoolPrefix)
 }
 
 // LoadCatalog parses and validates the embedded catalog.
