@@ -928,55 +928,69 @@ func TestGachaExoticIsInPoolTwo(t *testing.T) {
 	t.Error("Pet_ExoticBlue is not in pool.json")
 }
 
-// The Sport team (pool v14): four pets in pool 3, known to the grants, drawn only once a grant carries "gacha_pool_3"
-// (quest tut_ch4_pool3, catalog v40), one pet per tier 1 to 3 so the set spans the stars.
-func TestSportTeamIsPoolThree(t *testing.T) {
+// The themed sets: the Sport team in pool 3 (pool v14, quest tut_ch4_pool3 at the start of Chapter 4) and the Harbour
+// crew in pool 4 (pool v15, quest tut_ch4_pool4 at the end of Chapter 4). Each set is known to the grants, spans the
+// stars, and is drawable only once a grant carries its own pool's Unlock (the earlier pools' unlocks do not open it).
+func TestThemedSetsArePoolsThreeAndFour(t *testing.T) {
 	cat, err := LoadCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
-	team := map[string]int{"Pet_Kangaroo": 1, "Pet_Bear": 2, "Pet_Giraffe": 2, "Pet_RedPanda": 3}
-	found := 0
-	for _, p := range cat.Pets {
-		stars, ok := team[p.Address]
-		if !ok {
-			continue
-		}
-		found++
-		if p.Pool != 3 || p.Stars != stars {
-			t.Errorf("%s: pool %d stars %d, want pool 3 stars %d", p.Address, p.Pool, p.Stars, stars)
-		}
-		if !grant.KnownPets[p.Address] {
-			t.Errorf("%s is not in grant.KnownPets", p.Address)
-		}
+	sets := []struct {
+		name string
+		pool int
+		pets map[string]int
+	}{
+		{"Sport team", 3, map[string]int{"Pet_Kangaroo": 1, "Pet_Bear": 2, "Pet_Giraffe": 2, "Pet_RedPanda": 3}},
+		{"Harbour crew", 4, map[string]int{"Pet_Crab": 1, "Pet_Walrus": 2, "Pet_Seal": 2, "Pet_Octopus": 3}},
 	}
-	if found != len(team) {
-		t.Fatalf("found %d of the %d Sport team pets in pool.json", found, len(team))
+	unlock := func(pools ...int) *grant.Doc {
+		doc := &grant.Doc{Grants: map[string]*grant.Grant{}}
+		for _, n := range pools {
+			key := grant.GachaPoolPrefix + strconv.Itoa(n)
+			doc.Grants[key] = &grant.Grant{Rewards: []grant.Reward{{Type: grant.RewardUnlock, Key: key}}}
+		}
+		return doc
 	}
-
-	closed := &grant.Doc{Grants: map[string]*grant.Grant{
-		"pool2": {Rewards: []grant.Reward{{Type: grant.RewardUnlock, Key: "gacha_pool_2"}}},
-	}}
-	for _, pets := range cat.openPetsByTier(closed) {
-		for _, p := range pets {
-			if _, ok := team[p.Address]; ok {
-				t.Errorf("%s is drawable before gacha_pool_3", p.Address)
+	drawable := func(doc *grant.Doc, pets map[string]int) int {
+		n := 0
+		for _, tier := range cat.openPetsByTier(doc) {
+			for _, p := range tier {
+				if _, ok := pets[p.Address]; ok {
+					n++
+				}
 			}
 		}
+		return n
 	}
-	open := &grant.Doc{Grants: map[string]*grant.Grant{
-		"pool3": {Rewards: []grant.Reward{{Type: grant.RewardUnlock, Key: "gacha_pool_3"}}},
-	}}
-	n := 0
-	for _, pets := range cat.openPetsByTier(open) {
-		for _, p := range pets {
-			if _, ok := team[p.Address]; ok {
-				n++
+	for _, set := range sets {
+		found := 0
+		for _, p := range cat.Pets {
+			stars, ok := set.pets[p.Address]
+			if !ok {
+				continue
+			}
+			found++
+			if p.Pool != set.pool || p.Stars != stars {
+				t.Errorf("%s: pool %d stars %d, want pool %d stars %d", p.Address, p.Pool, p.Stars, set.pool, stars)
+			}
+			if !grant.KnownPets[p.Address] {
+				t.Errorf("%s is not in grant.KnownPets", p.Address)
 			}
 		}
-	}
-	if n != len(team) {
-		t.Errorf("with gacha_pool_3, %d of the Sport team are drawable, want %d", n, len(team))
+		if found != len(set.pets) {
+			t.Fatalf("found %d of the %d %s pets in pool.json", found, len(set.pets), set.name)
+		}
+		var earlier []int
+		for n := 2; n < set.pool; n++ {
+			earlier = append(earlier, n)
+		}
+		if n := drawable(unlock(earlier...), set.pets); n != 0 {
+			t.Errorf("%s: %d pets drawable before gacha_pool_%d", set.name, n, set.pool)
+		}
+		if n := drawable(unlock(set.pool), set.pets); n != len(set.pets) {
+			t.Errorf("%s: with gacha_pool_%d, %d drawable, want %d", set.name, set.pool, n, len(set.pets))
+		}
 	}
 }
 

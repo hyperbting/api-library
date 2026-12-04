@@ -1,6 +1,7 @@
 package quest
 
 import (
+	"strconv"
 	"testing"
 
 	"api-library/internal/grant"
@@ -53,40 +54,57 @@ func TestPoolUnlockIsStoredAsAGrantAndSentToTheClient(t *testing.T) {
 	}
 }
 
-// The shipped catalog: tut_ch4_pool3 starts after Chapter 4's last step and its one step (the card) opens pool 3, so an
-// account that already finished Chapter 4 gets the Sport team as well (the client starts the quest on its next boot).
-func TestShippedPoolThreeQuest(t *testing.T) {
+// The shipped catalog: the themed sets open in Chapter 4. tut_ch4_pool3 (the Sport team) starts after the chapter's
+// first step and tut_ch4_pool4 (the Harbour crew) after its last; each has one step (the card) whose reward opens its
+// pool, so an account already past the step gets the set as well (the client starts the quest on its next boot).
+func TestShippedThemedPoolQuests(t *testing.T) {
 	c, err := LoadCatalog()
 	if err != nil {
 		t.Fatal(err)
 	}
-	var def *Definition
+	var steps []string
 	for i := range c.Quests {
-		if c.Quests[i].ID == "tut_ch4_pool3" {
-			def = &c.Quests[i]
+		if c.Quests[i].ID == "sto_ch4_night_shift" {
+			for _, st := range c.Quests[i].Steps {
+				steps = append(steps, st.ID)
+			}
 		}
 	}
-	if def == nil {
-		t.Fatal("tut_ch4_pool3 is not in the catalog")
+	if len(steps) == 0 {
+		t.Fatal("sto_ch4_night_shift is not in the catalog")
 	}
-	if def.StartAfter == nil || def.StartAfter.Quest != "sto_ch4_night_shift" || def.StartAfter.Step != "security_t2" {
-		t.Fatalf("startAfter = %+v", def.StartAfter)
+	cases := []struct {
+		id, after string
+		pool      int
+	}{
+		{"tut_ch4_pool3", steps[0], 3},
+		{"tut_ch4_pool4", steps[len(steps)-1], 4},
 	}
-	ch4 := c.Quests
-	last := ""
-	for i := range ch4 {
-		if ch4[i].ID == "sto_ch4_night_shift" {
-			last = ch4[i].Steps[len(ch4[i].Steps)-1].ID
+	want := map[string]string{"tut_ch4_pool3": "page_four", "tut_ch4_pool4": "security_t2"}
+	for _, tc := range cases {
+		if tc.after != want[tc.id] {
+			t.Errorf("Chapter 4's steps changed (%v): move %s's startAfter", steps, tc.id)
 		}
-	}
-	if last != "security_t2" {
-		t.Errorf("Chapter 4 now ends at %q: move tut_ch4_pool3's startAfter", last)
-	}
-	if len(def.Steps) != 1 || !def.Steps[0].NeedsGrants() {
-		t.Fatalf("steps = %+v", def.Steps)
-	}
-	r := def.Steps[0].Rewards
-	if len(r) != 1 || r[0].Type != RewardUnlock || r[0].Key != grant.GachaPoolPrefix+"3" {
-		t.Errorf("rewards = %+v", r)
+		var def *Definition
+		for i := range c.Quests {
+			if c.Quests[i].ID == tc.id {
+				def = &c.Quests[i]
+			}
+		}
+		if def == nil {
+			t.Errorf("%s is not in the catalog", tc.id)
+			continue
+		}
+		if def.StartAfter == nil || def.StartAfter.Quest != "sto_ch4_night_shift" || def.StartAfter.Step != want[tc.id] {
+			t.Errorf("%s: startAfter = %+v, want sto_ch4_night_shift / %s", tc.id, def.StartAfter, want[tc.id])
+		}
+		if len(def.Steps) != 1 || !def.Steps[0].NeedsGrants() {
+			t.Errorf("%s: steps = %+v", tc.id, def.Steps)
+			continue
+		}
+		r := def.Steps[0].Rewards
+		if len(r) != 1 || r[0].Type != RewardUnlock || r[0].Key != grant.GachaPoolPrefix+strconv.Itoa(tc.pool) {
+			t.Errorf("%s: rewards = %+v", tc.id, r)
+		}
 	}
 }

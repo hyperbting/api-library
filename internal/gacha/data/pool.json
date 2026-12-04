@@ -1,5 +1,5 @@
 {
-  "version": 14,
+  "version": 15,
   "rows": {
     "character": {
       "freeIntervalSeconds": 14400,
@@ -59,7 +59,11 @@
     { "id": "Pet_Kangaroo", "address": "Pet_Kangaroo", "species": "Kangaroo", "stars": 1, "category": "Critter", "role": "Cashier", "pool": 3 },
     { "id": "Pet_Bear", "address": "Pet_Bear", "species": "Bear", "stars": 2, "category": "Critter", "role": "Technician", "pool": 3 },
     { "id": "Pet_Giraffe", "address": "Pet_Giraffe", "species": "Giraffe", "stars": 2, "category": "Canine", "role": "Security", "pool": 3 },
-    { "id": "Pet_RedPanda", "address": "Pet_RedPanda", "species": "RedPanda", "stars": 3, "category": "Feline", "role": "Concierge", "pool": 3 }
+    { "id": "Pet_RedPanda", "address": "Pet_RedPanda", "species": "RedPanda", "stars": 3, "category": "Feline", "role": "Concierge", "pool": 3 },
+    { "id": "Pet_Crab", "address": "Pet_Crab", "species": "Crab", "stars": 1, "category": "Shell", "role": "Technician", "pool": 4 },
+    { "id": "Pet_Walrus", "address": "Pet_Walrus", "species": "Walrus", "stars": 2, "category": "Shell", "role": "Cashier", "pool": 4 },
+    { "id": "Pet_Seal", "address": "Pet_Seal", "species": "Seal", "stars": 2, "category": "Canine", "role": "Security", "pool": 4 },
+    { "id": "Pet_Octopus", "address": "Pet_Octopus", "species": "Octopus", "stars": 3, "category": "Avian", "role": "Advertiser", "pool": 4 }
   ],
   "givenPets": { "Pet_Tortoise": 1, "Pet_Turtle": 1, "Pet_Wani": 1, "Pet_Raccoon": 1, "Pet_Owl": 2, "Pet_Parrot": 3, "Pet_Otter": 1, "Pet_Penguin": 1, "Pet_Mouse": 2, "Pet_Exotic": 3, "Pet_Shepherd": 3, "Pet_YoungRaccoon": 2 },
   "accessories": [
