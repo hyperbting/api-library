@@ -118,6 +118,11 @@ var KnownPets = map[string]bool{
 	"Pet_Mouse":   true,
 	// Chapter 4 story pet (young_raccoon): the Dog's apprentice, Security.
 	"Pet_YoungRaccoon": true,
+	// The Sport team gacha set (pool 3 since pool v14, opened by tut_ch4_pool3 at the end of Chapter 4).
+	"Pet_Kangaroo": true,
+	"Pet_Bear":     true,
+	"Pet_Giraffe":  true,
+	"Pet_RedPanda": true,
 }
 
 // Reward mirrors DTO.Quest.GrantedReward in the Unity client ({type, key, amount, itemId, count}).

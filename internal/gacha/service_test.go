@@ -928,6 +928,58 @@ func TestGachaExoticIsInPoolTwo(t *testing.T) {
 	t.Error("Pet_ExoticBlue is not in pool.json")
 }
 
+// The Sport team (pool v14): four pets in pool 3, known to the grants, drawn only once a grant carries "gacha_pool_3"
+// (quest tut_ch4_pool3, catalog v40), one pet per tier 1 to 3 so the set spans the stars.
+func TestSportTeamIsPoolThree(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	team := map[string]int{"Pet_Kangaroo": 1, "Pet_Bear": 2, "Pet_Giraffe": 2, "Pet_RedPanda": 3}
+	found := 0
+	for _, p := range cat.Pets {
+		stars, ok := team[p.Address]
+		if !ok {
+			continue
+		}
+		found++
+		if p.Pool != 3 || p.Stars != stars {
+			t.Errorf("%s: pool %d stars %d, want pool 3 stars %d", p.Address, p.Pool, p.Stars, stars)
+		}
+		if !grant.KnownPets[p.Address] {
+			t.Errorf("%s is not in grant.KnownPets", p.Address)
+		}
+	}
+	if found != len(team) {
+		t.Fatalf("found %d of the %d Sport team pets in pool.json", found, len(team))
+	}
+
+	closed := &grant.Doc{Grants: map[string]*grant.Grant{
+		"pool2": {Rewards: []grant.Reward{{Type: grant.RewardUnlock, Key: "gacha_pool_2"}}},
+	}}
+	for _, pets := range cat.openPetsByTier(closed) {
+		for _, p := range pets {
+			if _, ok := team[p.Address]; ok {
+				t.Errorf("%s is drawable before gacha_pool_3", p.Address)
+			}
+		}
+	}
+	open := &grant.Doc{Grants: map[string]*grant.Grant{
+		"pool3": {Rewards: []grant.Reward{{Type: grant.RewardUnlock, Key: "gacha_pool_3"}}},
+	}}
+	n := 0
+	for _, pets := range cat.openPetsByTier(open) {
+		for _, p := range pets {
+			if _, ok := team[p.Address]; ok {
+				n++
+			}
+		}
+	}
+	if n != len(team) {
+		t.Errorf("with gacha_pool_3, %d of the Sport team are drawable, want %d", n, len(team))
+	}
+}
+
 // A row opens when it is asked for: until then it is not reported and its free-draw clock does not run, so the
 // accessory row (hidden by the client until its lesson) starts with one free draw, not with a pile of them.
 func TestRowOpensWhenAsked(t *testing.T) {

@@ -52,3 +52,41 @@ func TestPoolUnlockIsStoredAsAGrantAndSentToTheClient(t *testing.T) {
 		t.Errorf("grants = %d, want 1", n)
 	}
 }
+
+// The shipped catalog: tut_ch4_pool3 starts after Chapter 4's last step and its one step (the card) opens pool 3, so an
+// account that already finished Chapter 4 gets the Sport team as well (the client starts the quest on its next boot).
+func TestShippedPoolThreeQuest(t *testing.T) {
+	c, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var def *Definition
+	for i := range c.Quests {
+		if c.Quests[i].ID == "tut_ch4_pool3" {
+			def = &c.Quests[i]
+		}
+	}
+	if def == nil {
+		t.Fatal("tut_ch4_pool3 is not in the catalog")
+	}
+	if def.StartAfter == nil || def.StartAfter.Quest != "sto_ch4_night_shift" || def.StartAfter.Step != "security_t2" {
+		t.Fatalf("startAfter = %+v", def.StartAfter)
+	}
+	ch4 := c.Quests
+	last := ""
+	for i := range ch4 {
+		if ch4[i].ID == "sto_ch4_night_shift" {
+			last = ch4[i].Steps[len(ch4[i].Steps)-1].ID
+		}
+	}
+	if last != "security_t2" {
+		t.Errorf("Chapter 4 now ends at %q: move tut_ch4_pool3's startAfter", last)
+	}
+	if len(def.Steps) != 1 || !def.Steps[0].NeedsGrants() {
+		t.Fatalf("steps = %+v", def.Steps)
+	}
+	r := def.Steps[0].Rewards
+	if len(r) != 1 || r[0].Type != RewardUnlock || r[0].Key != grant.GachaPoolPrefix+"3" {
+		t.Errorf("rewards = %+v", r)
+	}
+}
