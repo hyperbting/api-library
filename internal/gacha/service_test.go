@@ -1353,3 +1353,39 @@ func TestLessonGateErrorLeavesTheRulesAlone(t *testing.T) {
 		t.Fatal("a gate error gave a free draw")
 	}
 }
+
+// Thin slots (pool v25, 2026-12-05): Hat and Neck took about 53% of accessory draws and Face, Back and Held had no Common,
+// so a pet that wears one item per slot mostly drew replacements. Eight items (Commons in Face, Back and Held, two Rares in
+// Butt, no Epic so the signature items stay about one draw in 160) bring Hat + Neck under half and every thin slot that
+// nearly every pet has (Face, Back, Butt, Held) to at least 6%. Tail stays thin on purpose: few pets have one.
+func TestThinSlotsBalanced(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := cat.Rows[RowAccessory]
+	total := 0.0
+	rate := map[int]float64{}
+	for _, tr := range row.Tiers {
+		rate[tr.Tier] = float64(tr.Rate)
+		total += float64(tr.Rate)
+	}
+	share := map[string]float64{}
+	for tier, accs := range cat.accsByTier {
+		for _, a := range accs {
+			share[a.Slot] += rate[tier] / float64(len(accs)) / total
+		}
+	}
+	if hn := share["Hat"] + share["Neck"]; hn >= 0.5 {
+		t.Errorf("Hat + Neck are %.1f%% of accessory draws, want under 50%%", hn*100)
+	}
+	for _, slot := range []string{"Face", "Back", "Butt", "Held"} {
+		if share[slot] < 0.06 {
+			t.Errorf("%s is %.1f%% of accessory draws, want at least 6%%", slot, share[slot]*100)
+		}
+	}
+	epic := row.tierByName("Epic")
+	if perEpic := rate[epic] / float64(len(cat.accsByTier[epic])) / total; perEpic < 1.0/170 {
+		t.Errorf("one Epic is %.3f%% a draw, under one in 170: the signature items got rarer", perEpic*100)
+	}
+}

@@ -1,5 +1,5 @@
 {
-  "version": 24,
+  "version": 25,
   "rows": {
     "character": {
       "freeIntervalSeconds": 14400,
@@ -150,6 +150,14 @@
     { "id": "acc_back_anchor", "slot": "Back", "rarity": "Rare", "fits": ["all"] },
     { "id": "acc_back_cape", "slot": "Back", "rarity": "Legendary", "fits": ["all"] },
     { "id": "acc_face_monocle", "slot": "Face", "rarity": "Legendary", "fits": ["biped"] },
-    { "id": "acc_butt_rainbowpuff", "slot": "Butt", "rarity": "Legendary", "fits": ["all"] }
+    { "id": "acc_butt_rainbowpuff", "slot": "Butt", "rarity": "Legendary", "fits": ["all"] },
+    { "id": "acc_face_blush", "slot": "Face", "rarity": "Common", "fits": ["biped"] },
+    { "id": "acc_face_bandage", "slot": "Face", "rarity": "Common", "fits": ["biped"] },
+    { "id": "acc_back_kite", "slot": "Back", "rarity": "Common", "fits": ["all"] },
+    { "id": "acc_back_backpack", "slot": "Back", "rarity": "Common", "fits": ["all"] },
+    { "id": "acc_held_daisy", "slot": "Held", "rarity": "Common", "fits": ["all"] },
+    { "id": "acc_held_croissant", "slot": "Held", "rarity": "Common", "fits": ["all"] },
+    { "id": "acc_butt_heartpatch", "slot": "Butt", "rarity": "Rare", "fits": ["all"] },
+    { "id": "acc_butt_luckycoin", "slot": "Butt", "rarity": "Rare", "fits": ["all"] }
   ]
 }
