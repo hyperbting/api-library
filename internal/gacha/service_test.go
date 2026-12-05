@@ -941,8 +941,8 @@ func TestThemedSetsArePoolsThreeAndFour(t *testing.T) {
 		pool int
 		pets map[string]int
 	}{
-		{"Sport team", 3, map[string]int{"Pet_Kangaroo": 1, "Pet_Bear": 2, "Pet_Giraffe": 2, "Pet_RedPanda": 3}},
-		{"Harbour crew", 4, map[string]int{"Pet_Crab": 1, "Pet_Walrus": 2, "Pet_Seal": 2, "Pet_Octopus": 3}},
+		{"Sport team", 3, map[string]int{"Pet_Kangaroo": 1, "Pet_Bear": 2, "Pet_Giraffe": 2, "Pet_RedPanda": 3, "Pet_Meerkat": 1}},
+		{"Harbour crew", 4, map[string]int{"Pet_Crab": 1, "Pet_Walrus": 2, "Pet_Seal": 2, "Pet_Octopus": 3, "Pet_Puffin": 1}},
 	}
 	unlock := func(pools ...int) *grant.Doc {
 		doc := &grant.Doc{Grants: map[string]*grant.Grant{}}
@@ -1003,7 +1003,7 @@ func TestHometownAndCivicAdditions(t *testing.T) {
 	}
 	want := map[string][2]int{ // address: {pool, stars}
 		"Pet_Hedgehog": {1, 2}, "Pet_Chick": {1, 1}, "Pet_Frog": {1, 1},
-		"Pet_Dalmatian": {2, 2}, "Pet_Pelican": {2, 1}, "Pet_Koala": {1, 1},
+		"Pet_Dalmatian": {2, 2}, "Pet_Pelican": {2, 1}, "Pet_Koala": {1, 1}, "Pet_Goose": {1, 1},
 	}
 	found := 0
 	for _, p := range cat.Pets {

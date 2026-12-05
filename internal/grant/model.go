@@ -136,6 +136,10 @@ var KnownPets = map[string]bool{
 	"Pet_Dalmatian": true,
 	"Pet_Pelican":   true,
 	"Pet_Koala":     true,
+	// Pool v18 (2026-12-05): the themed sets' fifth pets and pool 1's second Security (placeholder art until drawn).
+	"Pet_Meerkat": true,
+	"Pet_Puffin":  true,
+	"Pet_Goose":   true,
 }
 
 // Reward mirrors DTO.Quest.GrantedReward in the Unity client ({type, key, amount, itemId, count}).
