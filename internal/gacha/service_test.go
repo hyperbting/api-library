@@ -1116,6 +1116,42 @@ func TestHometownAccessories(t *testing.T) {
 	}
 }
 
+// The Sport team (pool 3) and Harbour crew (pool 4) theme accessories (pool v21, 2026-12-05): four each, in the accessory
+// row at their rarity tiers. None repeats an item a set pet wears in its sheet.
+func TestSportAndHarbourAccessories(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]string{ // id: {slot, rarity}
+		"acc_neck_medal": {"Neck", "Common"}, "acc_torso_racebib": {"Torso", "Common"},
+		"acc_hat_bikehelmet": {"Hat", "Rare"}, "acc_face_goggles": {"Face", "Rare"},
+		"acc_hat_sailorcap": {"Hat", "Common"}, "acc_neck_sailorcollar": {"Neck", "Rare"},
+		"acc_torso_lifejacket": {"Torso", "Rare"}, "acc_back_anchor": {"Back", "Rare"},
+	}
+	found := map[string]bool{}
+	for tier, accs := range cat.accsByTier {
+		for _, a := range accs {
+			w, ok := want[a.ID]
+			if !ok {
+				continue
+			}
+			found[a.ID] = true
+			if a.Slot != w[0] || a.Rarity != w[1] {
+				t.Errorf("%s: slot %s rarity %s, want %s %s", a.ID, a.Slot, a.Rarity, w[0], w[1])
+			}
+			if tier != cat.Rows[RowAccessory].tierByName(w[1]) {
+				t.Errorf("%s sits in tier %d", a.ID, tier)
+			}
+		}
+	}
+	for id := range want {
+		if !found[id] {
+			t.Errorf("%s is not in the accessory row", id)
+		}
+	}
+}
+
 // The signature accessories (pool v20, 2026-12-05): one per gacha 3-star pet (Sloth, Crow, Ragdoll, Blue Exotic,
 // Cheetah, Doberman, Red Panda, Octopus), all Epic in the accessory row. Their attribute bonus on the owner's species is
 // TBD (GACHA.md section 5, layer 3); until then they are cosmetic.
