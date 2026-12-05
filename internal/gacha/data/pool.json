@@ -1,5 +1,5 @@
 {
-  "version": 16,
+  "version": 17,
   "rows": {
     "character": {
       "freeIntervalSeconds": 14400,
@@ -119,6 +119,11 @@
     { "id": "acc_tail_bell", "slot": "Tail", "rarity": "Common", "fits": ["all"] },
     { "id": "acc_tail_flower", "slot": "Tail", "rarity": "Common", "fits": ["all"] },
     { "id": "acc_held_icecream", "slot": "Held", "rarity": "Rare", "fits": ["all"] },
-    { "id": "acc_held_lollipop", "slot": "Held", "rarity": "Rare", "fits": ["all"] }
+    { "id": "acc_held_lollipop", "slot": "Held", "rarity": "Rare", "fits": ["all"] },
+    { "id": "acc_hat_firehelmet", "slot": "Hat", "rarity": "Rare", "fits": ["all"] },
+    { "id": "acc_hat_policecap", "slot": "Hat", "rarity": "Rare", "fits": ["all"] },
+    { "id": "acc_hat_nursecap", "slot": "Hat", "rarity": "Common", "fits": ["all"] },
+    { "id": "acc_neck_whistle", "slot": "Neck", "rarity": "Common", "fits": ["all"] },
+    { "id": "acc_waist_satchel", "slot": "Waist", "rarity": "Common", "fits": ["biped"] }
   ]
 }
