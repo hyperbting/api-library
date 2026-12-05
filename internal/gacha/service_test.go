@@ -1082,6 +1082,40 @@ func TestCivicAccessories(t *testing.T) {
 	}
 }
 
+// The Hometown theme accessories (pool v19, 2026-12-05): four items in the accessory row at their rarity tiers; the
+// client keeps the cap off the Chick and the vest off the Hedgehog (PetOutfit.SheetWorn).
+func TestHometownAccessories(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]string{ // id: {slot, rarity}
+		"acc_hat_newsboy": {"Hat", "Common"}, "acc_torso_hivis": {"Torso", "Rare"},
+		"acc_back_tote": {"Back", "Rare"}, "acc_waist_toolbelt": {"Waist", "Rare"},
+	}
+	found := map[string]bool{}
+	for tier, accs := range cat.accsByTier {
+		for _, a := range accs {
+			w, ok := want[a.ID]
+			if !ok {
+				continue
+			}
+			found[a.ID] = true
+			if a.Slot != w[0] || a.Rarity != w[1] {
+				t.Errorf("%s: slot %s rarity %s, want %s %s", a.ID, a.Slot, a.Rarity, w[0], w[1])
+			}
+			if tier != cat.Rows[RowAccessory].tierByName(w[1]) {
+				t.Errorf("%s sits in tier %d", a.ID, tier)
+			}
+		}
+	}
+	for id := range want {
+		if !found[id] {
+			t.Errorf("%s is not in the accessory row", id)
+		}
+	}
+}
+
 // A row opens when it is asked for: until then it is not reported and its free-draw clock does not run, so the
 // accessory row (hidden by the client until its lesson) starts with one free draw, not with a pile of them.
 func TestRowOpensWhenAsked(t *testing.T) {

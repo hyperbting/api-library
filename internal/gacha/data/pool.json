@@ -1,5 +1,5 @@
 {
-  "version": 18,
+  "version": 19,
   "rows": {
     "character": {
       "freeIntervalSeconds": 14400,
@@ -127,6 +127,10 @@
     { "id": "acc_hat_policecap", "slot": "Hat", "rarity": "Rare", "fits": ["all"] },
     { "id": "acc_hat_nursecap", "slot": "Hat", "rarity": "Common", "fits": ["all"] },
     { "id": "acc_neck_whistle", "slot": "Neck", "rarity": "Common", "fits": ["all"] },
-    { "id": "acc_waist_satchel", "slot": "Waist", "rarity": "Common", "fits": ["biped"] }
+    { "id": "acc_waist_satchel", "slot": "Waist", "rarity": "Common", "fits": ["biped"] },
+    { "id": "acc_hat_newsboy", "slot": "Hat", "rarity": "Common", "fits": ["all"] },
+    { "id": "acc_torso_hivis", "slot": "Torso", "rarity": "Rare", "fits": ["biped"] },
+    { "id": "acc_back_tote", "slot": "Back", "rarity": "Rare", "fits": ["all"] },
+    { "id": "acc_waist_toolbelt", "slot": "Waist", "rarity": "Rare", "fits": ["biped"] }
   ]
 }
