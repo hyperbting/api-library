@@ -1117,6 +1117,35 @@ func TestHometownAccessories(t *testing.T) {
 	}
 }
 
+// The eleven narrow items (pool v24, 2026-12-05): each had art for one or two species only (the Corgi's beanie, the Owl's
+// shawl and so on); the client now has generic biped and quad (or any) art for them, so they fit every pet.
+func TestNarrowAccessoriesFitEveryPet(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]bool{
+		"acc_hat_clip": true, "acc_hat_beanie": true, "acc_neck_kerchief": true, "acc_neck_neckerchief": true,
+		"acc_hat_cap": true, "acc_hat_bow": true, "acc_neck_collar": true, "acc_hat_strawhat": true,
+		"acc_hat_flowercrown": true, "acc_neck_bellcollar": true, "acc_torso_shawl": true,
+	}
+	seen := 0
+	for _, accs := range cat.accsByTier {
+		for _, a := range accs {
+			if !want[a.ID] {
+				continue
+			}
+			seen++
+			if len(a.Fits) != 1 || a.Fits[0] != "all" {
+				t.Errorf("%s fits %v, want [all]", a.ID, a.Fits)
+			}
+		}
+	}
+	if seen != len(want) {
+		t.Errorf("found %d of the %d narrow items in the pool", seen, len(want))
+	}
+}
+
 // Six Legendaries (pool v23, 2026-12-05): the cape, the monocle and the rainbow puff join the crown, the wings and the
 // sunglasses, so one Legendary is rarer a draw than one Epic again (it was 2%/3 against 10%/16).
 func TestLegendaryRarerThanEpicPerItem(t *testing.T) {
