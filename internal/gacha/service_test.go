@@ -994,6 +994,60 @@ func TestThemedSetsArePoolsThreeAndFour(t *testing.T) {
 	}
 }
 
+// The pool v16 additions (2026-12-05): four pets in pool 1 (open from the start: the Hometown crew's three and the Koala
+// nurse, moved from the civic crew so pool 2 is 1 / 1 / 4) and two civic crew pets in pool 2 (drawable only once a grant carries gacha_pool_2), each known to the grants with its stars.
+func TestHometownAndCivicAdditions(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][2]int{ // address: {pool, stars}
+		"Pet_Hedgehog": {1, 2}, "Pet_Chick": {1, 1}, "Pet_Frog": {1, 1},
+		"Pet_Dalmatian": {2, 2}, "Pet_Pelican": {2, 1}, "Pet_Koala": {1, 1},
+	}
+	found := 0
+	for _, p := range cat.Pets {
+		w, ok := want[p.Address]
+		if !ok {
+			continue
+		}
+		found++
+		if p.Pool != w[0] || p.Stars != w[1] {
+			t.Errorf("%s: pool %d stars %d, want pool %d stars %d", p.Address, p.Pool, p.Stars, w[0], w[1])
+		}
+		if !grant.KnownPets[p.Address] {
+			t.Errorf("%s is not in grant.KnownPets", p.Address)
+		}
+	}
+	if found != len(want) {
+		t.Fatalf("found %d of the %d new pets in pool.json", found, len(want))
+	}
+	drawable := func(doc *grant.Doc) map[string]bool {
+		out := map[string]bool{}
+		for _, tier := range cat.openPetsByTier(doc) {
+			for _, p := range tier {
+				out[p.Address] = true
+			}
+		}
+		return out
+	}
+	fresh := drawable(&grant.Doc{Grants: map[string]*grant.Grant{}})
+	pool2 := drawable(&grant.Doc{Grants: map[string]*grant.Grant{
+		"pool2": {Rewards: []grant.Reward{{Type: grant.RewardUnlock, Key: grant.GachaPoolPrefix + "2"}}},
+	}})
+	for addr, w := range want {
+		if w[0] == 1 && !fresh[addr] {
+			t.Errorf("%s (pool 1) is not drawable on a fresh account", addr)
+		}
+		if w[0] == 2 && fresh[addr] {
+			t.Errorf("%s (pool 2) is drawable before gacha_pool_2", addr)
+		}
+		if !pool2[addr] {
+			t.Errorf("%s is not drawable with gacha_pool_2", addr)
+		}
+	}
+}
+
 // A row opens when it is asked for: until then it is not reported and its free-draw clock does not run, so the
 // accessory row (hidden by the client until its lesson) starts with one free draw, not with a pile of them.
 func TestRowOpensWhenAsked(t *testing.T) {

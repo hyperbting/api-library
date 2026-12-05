@@ -1,5 +1,5 @@
 {
-  "version": 15,
+  "version": 16,
   "rows": {
     "character": {
       "freeIntervalSeconds": 14400,
@@ -52,6 +52,12 @@
     { "id": "Pet_Pig", "address": "Pet_Pig", "species": "Pig", "stars": 2, "category": "Critter", "role": "Concierge" },
     { "id": "Pet_Woodpecker", "address": "Pet_Woodpecker", "species": "Woodpecker", "stars": 2, "category": "Avian", "role": "Technician" },
     { "id": "Pet_Capybara", "address": "Pet_Capybara", "species": "Capybara", "stars": 2, "category": "Critter", "role": "Cashier" },
+    { "id": "Pet_Hedgehog", "address": "Pet_Hedgehog", "species": "Hedgehog", "stars": 2, "category": "Critter", "role": "Security" },
+    { "id": "Pet_Chick", "address": "Pet_Chick", "species": "Chick", "stars": 1, "category": "Avian", "role": "Advertiser" },
+    { "id": "Pet_Frog", "address": "Pet_Frog", "species": "Frog", "stars": 1, "category": "Scaled", "role": "Advertiser" },
+    { "id": "Pet_Dalmatian", "address": "Pet_Dalmatian", "species": "Dalmatian", "stars": 2, "category": "Canine", "role": "Technician", "pool": 2 },
+    { "id": "Pet_Pelican", "address": "Pet_Pelican", "species": "Pelican", "stars": 1, "category": "Avian", "role": "Cashier", "pool": 2 },
+    { "id": "Pet_Koala", "address": "Pet_Koala", "species": "Koala", "stars": 1, "category": "Critter", "role": "Concierge" },
     { "id": "Pet_Ragdoll", "address": "Pet_Ragdoll", "species": "Ragdoll", "stars": 3, "category": "Feline", "role": "Concierge", "pool": 2 },
     { "id": "Pet_ExoticBlue", "address": "Pet_ExoticBlue", "species": "ExoticBlue", "stars": 3, "category": "Feline", "role": "Advertiser", "pool": 2, "maxStars": 4 },
     { "id": "Pet_Cheetah", "address": "Pet_Cheetah", "species": "Cheetah", "stars": 3, "category": "Feline", "role": "Advertiser", "pool": 2, "maxStars": 4 },

@@ -128,6 +128,14 @@ var KnownPets = map[string]bool{
 	"Pet_Walrus":  true,
 	"Pet_Seal":    true,
 	"Pet_Octopus": true,
+	// The Hometown crew additions (pool 1 since pool v16, 2026-12-05; the Koala nurse too).
+	"Pet_Hedgehog": true,
+	"Pet_Chick":    true,
+	"Pet_Frog":     true,
+	// The civic crew additions (pool 2 since pool v16, 2026-12-05).
+	"Pet_Dalmatian": true,
+	"Pet_Pelican":   true,
+	"Pet_Koala":     true,
 }
 
 // Reward mirrors DTO.Quest.GrantedReward in the Unity client ({type, key, amount, itemId, count}).
