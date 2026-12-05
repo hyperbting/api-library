@@ -1,5 +1,5 @@
 {
-  "version": 22,
+  "version": 23,
   "rows": {
     "character": {
       "freeIntervalSeconds": 14400,
@@ -147,6 +147,9 @@
     { "id": "acc_hat_sailorcap", "slot": "Hat", "rarity": "Common", "fits": ["all"] },
     { "id": "acc_neck_sailorcollar", "slot": "Neck", "rarity": "Rare", "fits": ["biped"] },
     { "id": "acc_torso_lifejacket", "slot": "Torso", "rarity": "Rare", "fits": ["biped"] },
-    { "id": "acc_back_anchor", "slot": "Back", "rarity": "Rare", "fits": ["all"] }
+    { "id": "acc_back_anchor", "slot": "Back", "rarity": "Rare", "fits": ["all"] },
+    { "id": "acc_back_cape", "slot": "Back", "rarity": "Legendary", "fits": ["all"] },
+    { "id": "acc_face_monocle", "slot": "Face", "rarity": "Legendary", "fits": ["biped"] },
+    { "id": "acc_butt_rainbowpuff", "slot": "Butt", "rarity": "Legendary", "fits": ["all"] }
   ]
 }

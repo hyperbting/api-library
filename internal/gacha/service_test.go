@@ -1117,6 +1117,35 @@ func TestHometownAccessories(t *testing.T) {
 	}
 }
 
+// Six Legendaries (pool v23, 2026-12-05): the cape, the monocle and the rainbow puff join the crown, the wings and the
+// sunglasses, so one Legendary is rarer a draw than one Epic again (it was 2%/3 against 10%/16).
+func TestLegendaryRarerThanEpicPerItem(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := cat.Rows[RowAccessory]
+	epic, legendary := row.tierByName("Epic"), row.tierByName("Legendary")
+	for _, id := range []string{"acc_back_cape", "acc_face_monocle", "acc_butt_rainbowpuff"} {
+		found := false
+		for _, a := range cat.accsByTier[legendary] {
+			found = found || a.ID == id
+		}
+		if !found {
+			t.Errorf("%s is not a Legendary in the accessory row", id)
+		}
+	}
+	rate := map[int]float64{}
+	for _, tr := range row.Tiers {
+		rate[tr.Tier] = float64(tr.Rate)
+	}
+	perEpic := rate[epic] / float64(len(cat.accsByTier[epic]))
+	perLegendary := rate[legendary] / float64(len(cat.accsByTier[legendary]))
+	if perLegendary >= perEpic {
+		t.Errorf("one Legendary (%.1f) is not rarer than one Epic (%.1f)", perLegendary, perEpic)
+	}
+}
+
 // Every accessory fits at least one pet a player can own (pool v22, 2026-12-05): the Hare's tie and sunglasses and the
 // Monkey's pearl necklace and tail bow had art only for species that are not pets, so nobody could wear them. Fits is
 // "all", a body plan, or species; "Cat" stands for the cats (the Ragdoll and the Exotics share its art).
