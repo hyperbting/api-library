@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
@@ -1112,6 +1113,32 @@ func TestHometownAccessories(t *testing.T) {
 	for id := range want {
 		if !found[id] {
 			t.Errorf("%s is not in the accessory row", id)
+		}
+	}
+}
+
+// Every accessory fits at least one pet a player can own (pool v22, 2026-12-05): the Hare's tie and sunglasses and the
+// Monkey's pearl necklace and tail bow had art only for species that are not pets, so nobody could wear them. Fits is
+// "all", a body plan, or species; "Cat" stands for the cats (the Ragdoll and the Exotics share its art).
+func TestEveryAccessoryFitsAPet(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, accs := range cat.accsByTier {
+		for _, a := range accs {
+			ok := false
+			for _, f := range a.Fits {
+				switch strings.ToLower(f) {
+				case "all", "biped", "quad", "cat":
+					ok = true
+				default:
+					ok = ok || grant.KnownPets["Pet_"+f]
+				}
+			}
+			if !ok {
+				t.Errorf("%s fits %v: no pet a player can own", a.ID, a.Fits)
+			}
 		}
 	}
 }
