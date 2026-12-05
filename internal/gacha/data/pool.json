@@ -1,5 +1,5 @@
 {
-  "version": 19,
+  "version": 20,
   "rows": {
     "character": {
       "freeIntervalSeconds": 14400,
@@ -131,6 +131,14 @@
     { "id": "acc_hat_newsboy", "slot": "Hat", "rarity": "Common", "fits": ["all"] },
     { "id": "acc_torso_hivis", "slot": "Torso", "rarity": "Rare", "fits": ["biped"] },
     { "id": "acc_back_tote", "slot": "Back", "rarity": "Rare", "fits": ["all"] },
-    { "id": "acc_waist_toolbelt", "slot": "Waist", "rarity": "Rare", "fits": ["biped"] }
+    { "id": "acc_waist_toolbelt", "slot": "Waist", "rarity": "Rare", "fits": ["biped"] },
+    { "id": "acc_hat_nightcap", "slot": "Hat", "rarity": "Epic", "fits": ["all"] },
+    { "id": "acc_waist_pocketwatch", "slot": "Waist", "rarity": "Epic", "fits": ["biped"] },
+    { "id": "acc_neck_silkbow", "slot": "Neck", "rarity": "Epic", "fits": ["all"] },
+    { "id": "acc_waist_paperfan", "slot": "Waist", "rarity": "Epic", "fits": ["biped"] },
+    { "id": "acc_hat_headband", "slot": "Hat", "rarity": "Epic", "fits": ["all"] },
+    { "id": "acc_neck_badgecollar", "slot": "Neck", "rarity": "Epic", "fits": ["all"] },
+    { "id": "acc_hat_tennisvisor", "slot": "Hat", "rarity": "Epic", "fits": ["all"] },
+    { "id": "acc_neck_shellnecklace", "slot": "Neck", "rarity": "Epic", "fits": ["all"] }
   ]
 }

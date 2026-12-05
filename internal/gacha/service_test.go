@@ -1116,6 +1116,40 @@ func TestHometownAccessories(t *testing.T) {
 	}
 }
 
+// The signature accessories (pool v20, 2026-12-05): one per gacha 3-star pet (Sloth, Crow, Ragdoll, Blue Exotic,
+// Cheetah, Doberman, Red Panda, Octopus), all Epic in the accessory row. Their attribute bonus on the owner's species is
+// TBD (GACHA.md section 5, layer 3); until then they are cosmetic.
+func TestSignatureAccessories(t *testing.T) {
+	cat, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{ // id: slot
+		"acc_hat_nightcap": "Hat", "acc_waist_pocketwatch": "Waist", "acc_neck_silkbow": "Neck",
+		"acc_waist_paperfan": "Waist", "acc_hat_headband": "Hat", "acc_neck_badgecollar": "Neck",
+		"acc_hat_tennisvisor": "Hat", "acc_neck_shellnecklace": "Neck",
+	}
+	epic := cat.Rows[RowAccessory].tierByName("Epic")
+	found := map[string]bool{}
+	for tier, accs := range cat.accsByTier {
+		for _, a := range accs {
+			slot, ok := want[a.ID]
+			if !ok {
+				continue
+			}
+			found[a.ID] = true
+			if a.Slot != slot || a.Rarity != "Epic" || tier != epic {
+				t.Errorf("%s: slot %s rarity %s tier %d, want %s Epic tier %d", a.ID, a.Slot, a.Rarity, tier, slot, epic)
+			}
+		}
+	}
+	for id := range want {
+		if !found[id] {
+			t.Errorf("%s is not in the accessory row", id)
+		}
+	}
+}
+
 // A row opens when it is asked for: until then it is not reported and its free-draw clock does not run, so the
 // accessory row (hidden by the client until its lesson) starts with one free draw, not with a pile of them.
 func TestRowOpensWhenAsked(t *testing.T) {
