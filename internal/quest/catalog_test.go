@@ -249,7 +249,7 @@ func TestShippedChapterTwoPartB(t *testing.T) {
 			}
 		}
 	}
-	want := []string{"ad_blitz", "parrot_joins", "parrot_talks", "assign_advertiser", "memo_one", "black_friday", "slow_and_steady"}
+	want := []string{"ad_blitz", "hare_visit", "parrot_joins", "parrot_talks", "assign_advertiser", "memo_one", "black_friday", "slow_and_steady"}
 	if len(ids) != len(want) {
 		t.Fatalf("steps = %v, want %v", ids, want)
 	}

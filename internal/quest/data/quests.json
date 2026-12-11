@@ -1,6 +1,6 @@
 {
-  "version": 41,
-  "exportedAt": "2026-12-04T23:04:02.8411470Z",
+  "version": 42,
+  "exportedAt": "2026-12-10T23:56:28.0437260Z",
   "quests": [
     {
       "id": "sto_ch1_first_job",
@@ -123,6 +123,16 @@
           "condition": {
             "eventType": "ActionDone",
             "key": "event.ad_blitz.cleared",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "hare_visit",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ConversationEnded",
+            "key": "Ch2/HareVisit",
             "target": 1.0
           },
           "rewards": []
