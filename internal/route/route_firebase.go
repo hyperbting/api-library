@@ -230,6 +230,8 @@ func setupBondRoutes(router fiber.Router, container *app.FirebaseContainer) {
 	}
 	router.Get("/bond", container.FirebaseAuthMw, userLimiter(60), container.BondHdl.State)
 	router.Post("/bond/report", container.FirebaseAuthMw, userLimiter(60), container.BondHdl.Report)
+	// The game's Dev tab: an admin sets one of their own pets' hearts (the panel's PUT /admin/bond takes any uid).
+	router.Post("/bond/admin/set", container.FirebaseAuthMw, auth.RequireAdmin(auth.FirestoreAdminChecker(container.Firestore)), userLimiter(30), container.BondHdl.SelfSet)
 }
 
 // setupGemRoutes: the gem balance and what it buys, and the store purchases that fill it (GDD 5.2.1).

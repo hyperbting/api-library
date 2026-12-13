@@ -11,7 +11,10 @@ import (
 	"github.com/gofiber/fiber/v3"
 )
 
-type stubService struct{ calls int }
+type stubService struct {
+	calls   int
+	lastUID string
+}
 
 func (s *stubService) State(context.Context, string) (StateResponse, error) {
 	s.calls++
@@ -24,8 +27,9 @@ func (s *stubService) Report(_ context.Context, _ string, req ReportRequest) (St
 	}
 	return StateResponse{Pets: map[string]PetView{}}, nil
 }
-func (s *stubService) AdminSet(context.Context, AdminSetRequest) (StateResponse, error) {
+func (s *stubService) AdminSet(_ context.Context, req AdminSetRequest) (StateResponse, error) {
 	s.calls++
+	s.lastUID = req.UID
 	return StateResponse{Pets: map[string]PetView{}}, nil
 }
 
@@ -41,6 +45,7 @@ func newApp(h *Handler) *fiber.App {
 	app.Post("/bond/report", asUser, h.Report)
 	app.Get("/admin/bond", asUser, h.AdminGet)
 	app.Put("/admin/bond", asUser, h.AdminSet)
+	app.Post("/bond/admin/set", asUser, h.SelfSet)
 	return app
 }
 
@@ -85,5 +90,20 @@ func TestReportRequestChecks(t *testing.T) {
 	}
 	if got := do(t, app, "GET", "/admin/bond", ""); got != fiber.StatusBadRequest {
 		t.Fatalf("admin GET without uid: %d, want 400", got)
+	}
+}
+
+// The Dev tab's own-record repair: the uid in the body is ignored, the caller's is used.
+func TestSelfSetUsesCallerUID(t *testing.T) {
+	srv := &stubService{}
+	app := newApp(NewHandler(srv, true))
+	if got := do(t, app, "POST", "/bond/admin/set", `{"uid":"someone-else","pet":"Pet_YoungRaccoon","bondDays":4}`); got != fiber.StatusOK {
+		t.Fatalf("self set: %d, want 200", got)
+	}
+	if srv.lastUID != "u" {
+		t.Fatalf("uid %q, want the caller's (u)", srv.lastUID)
+	}
+	if got := do(t, app, "PUT", "/admin/bond", `{"uid":"someone-else","pet":"Pet_YoungRaccoon","bondDays":4}`); got != fiber.StatusOK || srv.lastUID != "someone-else" {
+		t.Fatalf("panel set: %d uid %q, want 200 and the body's uid", got, srv.lastUID)
 	}
 }

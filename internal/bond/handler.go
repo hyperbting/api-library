@@ -79,11 +79,20 @@ func (h *Handler) AdminGet(c fiber.Ctx) error {
 }
 
 // PUT /admin/bond  (admin only, enforced by the route)
-func (h *Handler) AdminSet(c fiber.Ctx) error {
+func (h *Handler) AdminSet(c fiber.Ctx) error { return h.adminSet(c, false) }
+
+// POST /bond/admin/set  (admin only, enforced by the route): the same repair on the caller's own record. The game's Dev
+// tab uses it ("Bond: +1 heart"); the /admin group accepts only the panel's sign-in methods, not Play Games.
+func (h *Handler) SelfSet(c fiber.Ctx) error { return h.adminSet(c, true) }
+
+func (h *Handler) adminSet(c fiber.Ctx, self bool) error {
 	admin := auth.MustGetUser(c)
 	var req AdminSetRequest
 	if err := c.Bind().JSON(&req); err != nil {
 		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": ErrInvalidRequest.Error()})
+	}
+	if self {
+		req.UID = admin.UserID
 	}
 	res, err := h.srv.AdminSet(c.Context(), req)
 	if errors.Is(err, ErrInvalidRequest) {
