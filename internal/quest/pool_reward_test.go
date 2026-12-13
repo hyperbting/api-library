@@ -55,7 +55,7 @@ func TestPoolUnlockIsStoredAsAGrantAndSentToTheClient(t *testing.T) {
 }
 
 // The shipped catalog: the themed sets open in Chapter 4. tut_ch4_pool3 (the Sport team) starts after the chapter's
-// first step and tut_ch4_pool4 (the Harbour crew) after its last; each has one step (the card) whose reward opens its
+// first step and tut_ch4_pool4 (the Harbour crew) after its last watch (security_t2, second to last since catalog v43); each has one step (the card) whose reward opens its
 // pool, so an account already past the step gets the set as well (the client starts the quest on its next boot).
 func TestShippedThemedPoolQuests(t *testing.T) {
 	c, err := LoadCatalog()
@@ -78,7 +78,7 @@ func TestShippedThemedPoolQuests(t *testing.T) {
 		pool      int
 	}{
 		{"tut_ch4_pool3", steps[0], 3},
-		{"tut_ch4_pool4", steps[len(steps)-1], 4},
+		{"tut_ch4_pool4", steps[len(steps)-2], 4},
 	}
 	want := map[string]string{"tut_ch4_pool3": "page_four", "tut_ch4_pool4": "security_t2"}
 	for _, tc := range cases {

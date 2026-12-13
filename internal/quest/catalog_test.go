@@ -363,7 +363,8 @@ func TestShippedChapterThree(t *testing.T) {
 }
 
 // Chapter 4, Night Shift: the follow-up of Chapter 3 (docs/ch4-beat-sheet.md in the Unity repo). The young raccoon's Pet reward
-// comes with his art.
+// comes with his art. Since catalog v43 (docs/designs/chapter4-nights.md): corner_lantern before the first watch, and the
+// chapter's gems on apprentice (the young raccoon's receipt paid) instead of security_t2.
 func TestShippedChapterFour(t *testing.T) {
 	c, err := LoadCatalog()
 	if err != nil {
@@ -381,7 +382,7 @@ func TestShippedChapterFour(t *testing.T) {
 		t.Fatalf("unexpected start: %+v", d)
 	}
 	pets := map[string]string{"dog_joins": "Pet_Shepherd", "young_raccoon": "Pet_YoungRaccoon"}
-	want := []string{"page_four", "things_missing", "dog_joins", "security_t1", "spot_the_thief", "young_raccoon", "memo_blame", "memo_talk", "security_t2"}
+	want := []string{"page_four", "things_missing", "dog_joins", "security_t1", "corner_lantern", "spot_the_thief", "young_raccoon", "memo_blame", "memo_talk", "security_t2", "apprentice"}
 	if len(d.Steps) != len(want) {
 		t.Fatalf("%d steps, want %v", len(d.Steps), want)
 	}
@@ -390,7 +391,7 @@ func TestShippedChapterFour(t *testing.T) {
 			t.Fatalf("step %d = %s, want %s", i, s.ID, want[i])
 		}
 		gems := 0.0
-		if s.ID == "security_t2" {
+		if s.ID == "apprentice" {
 			gems = 40
 		}
 		if s.GemReward() != gems {

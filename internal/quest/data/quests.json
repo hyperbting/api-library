@@ -1,6 +1,6 @@
 {
-  "version": 42,
-  "exportedAt": "2026-12-10T23:56:28.0437260Z",
+  "version": 43,
+  "exportedAt": "2026-12-13T18:21:18.5778200Z",
   "quests": [
     {
       "id": "sto_ch1_first_job",
@@ -515,6 +515,16 @@
           "rewards": []
         },
         {
+          "id": "corner_lantern",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "StateChanged",
+            "key": "store.decor.owned.corner_lantern",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
           "id": "spot_the_thief",
           "checkpoint": false,
           "condition": {
@@ -567,6 +577,16 @@
             "eventType": "StateChanged",
             "key": "watch.stores.count",
             "target": 3.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "apprentice",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "StateChanged",
+            "key": "pet.youngraccoon.paid",
+            "target": 1.0
           },
           "rewards": [
             {
