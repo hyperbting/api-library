@@ -100,6 +100,7 @@ var KnownPets = map[string]bool{
 	"Pet_Hamster":    true,
 	"Pet_Owl":        true,
 	"Pet_Shepherd":   true,
+	"Pet_Hare":       true, // the Finale's story pet (hare_asks, catalog v44): a quest reward, never drawn
 	"Pet_Ragdoll":    true,
 	"Pet_Exotic":     true, // the kimono cat: a Chapter 3 story pet since catalog v36 (kimono_inspection), no longer drawn
 	"Pet_ExoticBlue": true, // the gacha Exotic Shorthair (pool 2 since pool v11): bare, blue-grey, so it can wear accessories

@@ -839,7 +839,7 @@ func TestStoryPetsAreNotInThePool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, story := range []string{"Pet_Parrot", "Pet_Otter", "Pet_Penguin", "Pet_Mouse", "Pet_Exotic", "Pet_Shepherd", "Pet_YoungRaccoon"} {
+	for _, story := range []string{"Pet_Parrot", "Pet_Otter", "Pet_Penguin", "Pet_Mouse", "Pet_Exotic", "Pet_Shepherd", "Pet_YoungRaccoon", "Pet_Hare"} {
 		if !grant.KnownPets[story] {
 			t.Errorf("%s is not in grant.KnownPets", story)
 		}
@@ -868,7 +868,7 @@ func TestEveryKnownPetHasItsStars(t *testing.T) {
 		}
 	}
 	// As in the Unity client's PetAttributes.
-	want := map[string]int{"Pet_Tortoise": 1, "Pet_Parrot": 3, "Pet_Mouse": 2, "Pet_Exotic": 3, "Pet_Shepherd": 3, "Pet_YoungRaccoon": 2, "Pet_Sloth": 3, "Pet_Nobody": 1}
+	want := map[string]int{"Pet_Tortoise": 1, "Pet_Parrot": 3, "Pet_Mouse": 2, "Pet_Exotic": 3, "Pet_Shepherd": 3, "Pet_YoungRaccoon": 2, "Pet_Hare": 3, "Pet_Sloth": 3, "Pet_Nobody": 1}
 	for addr, stars := range want {
 		if got := cat.petStars(addr); got != stars {
 			t.Errorf("%s: %d stars, want %d", addr, got, stars)

@@ -378,7 +378,7 @@ func TestShippedChapterFour(t *testing.T) {
 	if !ok {
 		t.Fatal("sto_ch4_night_shift missing")
 	}
-	if d.Type != QuestTypeChapter || d.Initial || d.StartAfter != nil || d.FollowUp != "" {
+	if d.Type != QuestTypeChapter || d.Initial || d.StartAfter != nil || d.FollowUp != "sto_ch5_big_leagues" {
 		t.Fatalf("unexpected start: %+v", d)
 	}
 	pets := map[string]string{"dog_joins": "Pet_Shepherd", "young_raccoon": "Pet_YoungRaccoon"}
@@ -407,4 +407,64 @@ func TestShippedChapterFour(t *testing.T) {
 			t.Errorf("step %s grants %q, want %q", s.ID, pet, pets[s.ID])
 		}
 	}
+}
+
+// shippedSteps checks a chapter's step ids in order, the gems each step pays and the keys of its Pet and Unlock rewards.
+func shippedSteps(t *testing.T, d *Definition, want []string, gems map[string]float64, keys map[string]string) {
+	t.Helper()
+	if len(d.Steps) != len(want) {
+		t.Fatalf("%s: %d steps, want %v", d.ID, len(d.Steps), want)
+	}
+	for i, s := range d.Steps {
+		if s.ID != want[i] {
+			t.Fatalf("%s: step %d = %s, want %s", d.ID, i, s.ID, want[i])
+		}
+		if s.GemReward() != gems[s.ID] {
+			t.Errorf("%s/%s pays %v gems, want %v", d.ID, s.ID, s.GemReward(), gems[s.ID])
+		}
+		got := ""
+		for _, r := range s.Rewards {
+			if r.Type == RewardPet || r.Type == RewardUnlock {
+				got += r.Key
+			}
+		}
+		if got != keys[s.ID] {
+			t.Errorf("%s/%s grants %q, want %q", d.ID, s.ID, got, keys[s.ID])
+		}
+	}
+}
+
+func TestShippedChapterFive(t *testing.T) {
+	c, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, ok := c.Get("sto_ch5_big_leagues")
+	if !ok {
+		t.Fatal("sto_ch5_big_leagues missing")
+	}
+	if d.Type != QuestTypeChapter || d.Initial || d.StartAfter != nil || d.FollowUp != "sto_finale_listing" {
+		t.Fatalf("unexpected start: %+v", d)
+	}
+	shippedSteps(t, d,
+		[]string{"page_five", "first_t4", "first_chain", "found_holdco", "choose_hq", "meet_lepus", "founder_name"},
+		map[string]float64{"founder_name": 50}, nil)
+}
+
+func TestShippedFinale(t *testing.T) {
+	c, err := LoadCatalog()
+	if err != nil {
+		t.Fatal(err)
+	}
+	d, ok := c.Get("sto_finale_listing")
+	if !ok {
+		t.Fatal("sto_finale_listing missing")
+	}
+	if d.Type != QuestTypeChapter || d.Initial || d.StartAfter != nil || d.FollowUp != "" {
+		t.Fatalf("unexpected start: %+v", d)
+	}
+	shippedSteps(t, d,
+		[]string{"ipo_gate", "ipo_ready", "race_quickhop", "ipo", "last_page", "hare_asks"},
+		map[string]float64{"hare_asks": 60},
+		map[string]string{"last_page": "finale.lamp", "hare_asks": "Pet_Hare"})
 }

@@ -1,6 +1,6 @@
 {
-  "version": 43,
-  "exportedAt": "2026-12-13T18:21:18.5778200Z",
+  "version": 44,
+  "exportedAt": "2026-12-14T09:51:47.8493200Z",
   "quests": [
     {
       "id": "sto_ch1_first_job",
@@ -465,7 +465,7 @@
       "id": "sto_ch4_night_shift",
       "type": "Chapter",
       "initial": false,
-      "followUp": null,
+      "followUp": "sto_ch5_big_leagues",
       "startAfter": null,
       "steps": [
         {
@@ -593,6 +593,177 @@
               "type": "Gem",
               "key": "",
               "amount": 40.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sto_ch5_big_leagues",
+      "type": "Chapter",
+      "initial": false,
+      "followUp": "sto_finale_listing",
+      "startAfter": null,
+      "steps": [
+        {
+          "id": "page_five",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "board.page.4.seen",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "first_t4",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "StateChanged",
+            "key": "store.max_tier",
+            "target": 4.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "first_chain",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "qte.chain.finished",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "found_holdco",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "holdco.founded",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "choose_hq",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "holdco.hq.placed",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "meet_lepus",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ConversationEnded",
+            "key": "Ch5/MeetLepus",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "founder_name",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ConversationEnded",
+            "key": "Ch5/FounderName",
+            "target": 1.0
+          },
+          "rewards": [
+            {
+              "type": "Gem",
+              "key": "",
+              "amount": 50.0
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "sto_finale_listing",
+      "type": "Chapter",
+      "initial": false,
+      "followUp": null,
+      "startAfter": null,
+      "steps": [
+        {
+          "id": "ipo_gate",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "StateChanged",
+            "key": "store.tier4.count",
+            "target": 2.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "ipo_ready",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ConversationEnded",
+            "key": "Finale/Offer",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "race_quickhop",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ConversationEnded",
+            "key": "Finale/RaceQuickHop",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "ipo",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "ipo.done",
+            "target": 1.0
+          },
+          "rewards": []
+        },
+        {
+          "id": "last_page",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "board.page.final.seen",
+            "target": 1.0
+          },
+          "rewards": [
+            {
+              "type": "Unlock",
+              "key": "finale.lamp",
+              "amount": 1.0
+            }
+          ]
+        },
+        {
+          "id": "hare_asks",
+          "checkpoint": false,
+          "condition": {
+            "eventType": "ActionDone",
+            "key": "staff.joined.hare",
+            "target": 1.0
+          },
+          "rewards": [
+            {
+              "type": "Pet",
+              "key": "Pet_Hare",
+              "amount": 1.0
+            },
+            {
+              "type": "Gem",
+              "key": "",
+              "amount": 60.0
             }
           ]
         }
