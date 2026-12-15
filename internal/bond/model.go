@@ -42,6 +42,10 @@ const (
 
 	// Ids of the last accepted batches, so a batch the client resends after a lost reply is applied once.
 	MaxBatchIDs = 20
+
+	// Evening visits (Finale design, E8): one per account per server day (UTC days since the epoch). A visitor who
+	// waited VisitCapDays or more gives two hearts. A visit never touches the play heart's cooldown or seconds.
+	VisitCapDays = 3
 )
 
 // Levels are the heart counts at which a heart level is reached (and a Bond<N> story unlocks).
@@ -55,6 +59,8 @@ var seenPattern = regexp.MustCompile(`^(FirstDay|Bond[1-5]|lvl[1-5])$`)
 const (
 	ReasonUnknownPet  = "unknown_pet"
 	ReasonUnknownSeen = "unknown_seen"
+	// A visit on a server day that already had one.
+	ReasonAlreadyVisited = "already_visited"
 )
 
 var (
@@ -84,6 +90,18 @@ type Doc struct {
 	Pets      map[string]*PetBond `firestore:"pets"`
 	// Ids of the last MaxBatchIDs accepted batches, oldest first.
 	Batches []string `firestore:"batches"`
+	// Server day (UTC days since the Unix epoch) of the last evening visit; 0 before the first.
+	LastVisitDay int `firestore:"lastVisitDay"`
+	// The last MaxBatchIDs visits, oldest first, so a visit the client resends after a lost reply gets the same answer.
+	Visits []VisitRecord `firestore:"visits"`
+}
+
+// VisitRecord is one visit's answer, kept by its id.
+type VisitRecord struct {
+	ID      string `firestore:"id"`
+	Pet     string `firestore:"pet"`
+	Hearts  int    `firestore:"hearts"`
+	Refused string `firestore:"refused,omitempty"`
 }
 
 func newDoc(now time.Time) *Doc {
@@ -129,6 +147,19 @@ type StateResponse struct {
 	Rejected []Rejected `json:"rejected,omitempty"`
 	// The batch was applied before (a resend); nothing changed.
 	Duplicate bool `json:"duplicate,omitempty"`
+}
+
+// VisitRequest is POST /bond/visit: a pet sat with the evening visitor. VisitID stays the same when the client resends.
+type VisitRequest struct {
+	Pet     string `json:"pet"`
+	VisitID string `json:"visitId"`
+}
+
+// VisitResponse is the state after the visit, with the hearts it gave (0 when refused) and the refusal reason.
+type VisitResponse struct {
+	StateResponse
+	VisitHearts int    `json:"visitHearts"`
+	Refused     string `json:"refused,omitempty"`
 }
 
 // AdminSetRequest is PUT /admin/bond: the repair path for a wrong record.

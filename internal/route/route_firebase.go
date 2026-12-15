@@ -230,6 +230,8 @@ func setupBondRoutes(router fiber.Router, container *app.FirebaseContainer) {
 	}
 	router.Get("/bond", container.FirebaseAuthMw, userLimiter(60), container.BondHdl.State)
 	router.Post("/bond/report", container.FirebaseAuthMw, userLimiter(60), container.BondHdl.Report)
+	// The Finale's evening visit: one per account per server day (Unity docs/designs/finale-listing.md, E8).
+	router.Post("/bond/visit", container.FirebaseAuthMw, userLimiter(10), container.BondHdl.Visit)
 	// The game's Dev tab: an admin sets one of their own pets' hearts (the panel's PUT /admin/bond takes any uid).
 	router.Post("/bond/admin/set", container.FirebaseAuthMw, auth.RequireAdmin(auth.FirestoreAdminChecker(container.Firestore)), userLimiter(30), container.BondHdl.SelfSet)
 }

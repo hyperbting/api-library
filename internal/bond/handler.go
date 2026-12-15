@@ -64,6 +64,28 @@ func (h *Handler) Report(c fiber.Ctx) error {
 	return c.JSON(res)
 }
 
+// POST /bond/visit: a pet sat with the evening visitor (Finale design, E8). A refusal is a 200 with Refused set.
+func (h *Handler) Visit(c fiber.Ctx) error {
+	if !h.enabled {
+		return h.disabled(c)
+	}
+	user := auth.MustGetUser(c)
+	var req VisitRequest
+	if err := c.Bind().JSON(&req); err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": ErrInvalidRequest.Error()})
+	}
+	res, err := h.srv.Visit(c.Context(), user.UserID, req)
+	if errors.Is(err, ErrInvalidRequest) {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
+	if err != nil {
+		log.Printf("[bond] visit uid=%s visit=%s: %v", user.UserID, req.VisitID, err)
+		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to visit"})
+	}
+	log.Printf("[bond] visit uid=%s pet=%s hearts=%d refused=%s", user.UserID, req.Pet, res.VisitHearts, res.Refused)
+	return c.JSON(res)
+}
+
 // GET /admin/bond?uid=  (admin only, enforced by the route)
 func (h *Handler) AdminGet(c fiber.Ctx) error {
 	uid := strings.TrimSpace(c.Query("uid"))

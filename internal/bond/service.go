@@ -14,6 +14,8 @@ type Service interface {
 	State(ctx context.Context, uid string) (StateResponse, error)
 	// Report applies one batch (POST /bond/report) and returns the new state with the rejected items.
 	Report(ctx context.Context, uid string, req ReportRequest) (StateResponse, error)
+	// Visit applies one evening visit (POST /bond/visit) and returns the new state with the hearts it gave.
+	Visit(ctx context.Context, uid string, req VisitRequest) (VisitResponse, error)
 	// AdminSet repairs one pet's record (PUT /admin/bond).
 	AdminSet(ctx context.Context, req AdminSetRequest) (StateResponse, error)
 }
@@ -77,6 +79,32 @@ func (s *service) Report(ctx context.Context, uid string, req ReportRequest) (St
 	res.Rejected = rejected
 	res.Duplicate = duplicate
 	return res, nil
+}
+
+func (s *service) Visit(ctx context.Context, uid string, req VisitRequest) (VisitResponse, error) {
+	if err := validateVisit(req); err != nil {
+		return VisitResponse{}, err
+	}
+	grants, err := s.repo.Grants(ctx, uid)
+	if err != nil {
+		return VisitResponse{}, err
+	}
+	owned := ownedSet(grants)
+	now := s.now().UTC()
+	var (
+		final *Doc
+		rec   VisitRecord
+	)
+	err = s.repo.Update(ctx, uid, func() Doc { return *newDoc(now) }, func(doc *Doc) (bool, error) {
+		var write bool
+		rec, write = applyVisit(doc, owned, req, now)
+		final = doc
+		return write, nil
+	})
+	if err != nil {
+		return VisitResponse{}, err
+	}
+	return VisitResponse{StateResponse: buildState(final, grants, now), VisitHearts: rec.Hearts, Refused: rec.Refused}, nil
 }
 
 func (s *service) AdminSet(ctx context.Context, req AdminSetRequest) (StateResponse, error) {

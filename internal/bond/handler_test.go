@@ -27,6 +27,13 @@ func (s *stubService) Report(_ context.Context, _ string, req ReportRequest) (St
 	}
 	return StateResponse{Pets: map[string]PetView{}}, nil
 }
+func (s *stubService) Visit(_ context.Context, _ string, req VisitRequest) (VisitResponse, error) {
+	s.calls++
+	if err := validateVisit(req); err != nil {
+		return VisitResponse{}, err
+	}
+	return VisitResponse{StateResponse: StateResponse{Pets: map[string]PetView{}}, VisitHearts: 1}, nil
+}
 func (s *stubService) AdminSet(_ context.Context, req AdminSetRequest) (StateResponse, error) {
 	s.calls++
 	s.lastUID = req.UID
@@ -43,6 +50,7 @@ func newApp(h *Handler) *fiber.App {
 	app := fiber.New()
 	app.Get("/bond", asUser, h.State)
 	app.Post("/bond/report", asUser, h.Report)
+	app.Post("/bond/visit", asUser, h.Visit)
 	app.Get("/admin/bond", asUser, h.AdminGet)
 	app.Put("/admin/bond", asUser, h.AdminSet)
 	app.Post("/bond/admin/set", asUser, h.SelfSet)
@@ -105,5 +113,20 @@ func TestSelfSetUsesCallerUID(t *testing.T) {
 	}
 	if got := do(t, app, "PUT", "/admin/bond", `{"uid":"someone-else","pet":"Pet_YoungRaccoon","bondDays":4}`); got != fiber.StatusOK || srv.lastUID != "someone-else" {
 		t.Fatalf("panel set: %d uid %q, want 200 and the body's uid", got, srv.lastUID)
+	}
+}
+
+func TestVisitRequestChecks(t *testing.T) {
+	app := newApp(NewHandler(&stubService{}, true))
+	if got := do(t, app, "POST", "/bond/visit", `{"pet":"Pet_Hare","visitId":"visit-0001"}`); got != 200 {
+		t.Fatalf("good visit: %d", got)
+	}
+	for _, body := range []string{`{"pet":"Hare","visitId":"visit-0001"}`, `{"pet":"Pet_Hare","visitId":"x"}`, `{"pet":"Pet_Hare"}`, `not json`} {
+		if got := do(t, app, "POST", "/bond/visit", body); got != 400 {
+			t.Errorf("%s: %d, want 400", body, got)
+		}
+	}
+	if got := do(t, newApp(NewHandler(&stubService{}, false)), "POST", "/bond/visit", `{"pet":"Pet_Hare","visitId":"visit-0001"}`); got != 503 {
+		t.Errorf("disabled: %d, want 503", got)
 	}
 }

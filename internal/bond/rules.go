@@ -261,3 +261,64 @@ func isStarter(id string) bool {
 	}
 	return false
 }
+
+// validateVisit checks the request shape.
+func validateVisit(req VisitRequest) error {
+	if !strings.HasPrefix(req.Pet, "Pet_") || len(req.Pet) > MaxIDLength {
+		return fmt.Errorf("%w: bad pet %q", ErrInvalidRequest, req.Pet)
+	}
+	if n := len(req.VisitID); n < MinBatchIDLength || n > MaxBatchIDLength {
+		return fmt.Errorf("%w: visitId must be %d..%d characters", ErrInvalidRequest, MinBatchIDLength, MaxBatchIDLength)
+	}
+	return nil
+}
+
+// ServerDay is now's UTC day since the Unix epoch.
+func ServerDay(now time.Time) int { return int(now.UTC().Unix() / 86400) }
+
+// applyVisit applies one evening visit at server time now (Finale design, E8):
+//
+//  1. A visit id already answered gets the same answer again; nothing changes (write is false).
+//  2. An unowned pet is refused (unknown_pet); a server day that already had a visit is refused (already_visited).
+//     A refusal is not recorded, so the client may sit another pet or try tomorrow.
+//  3. Otherwise the pet gains 2 hearts when the last visit was VisitCapDays or more server days ago, else 1 (the
+//     first visit gives 1). LastVisitDay becomes today.
+//
+// The play heart's LastBondAt, SecondsSinceLastBond and LastReportAt are never touched.
+func applyVisit(doc *Doc, owned map[string]bool, req VisitRequest, now time.Time) (rec VisitRecord, write bool) {
+	for _, v := range doc.Visits {
+		if v.ID == req.VisitID {
+			return v, false
+		}
+	}
+	rec = VisitRecord{ID: req.VisitID, Pet: req.Pet}
+	if !owned[req.Pet] {
+		rec.Refused = ReasonUnknownPet
+		return rec, false
+	}
+	today := ServerDay(now)
+	if today <= doc.LastVisitDay {
+		rec.Refused = ReasonAlreadyVisited
+		return rec, false
+	}
+	rec.Hearts = 1
+	if doc.LastVisitDay > 0 && today-doc.LastVisitDay >= VisitCapDays {
+		rec.Hearts = 2
+	}
+	if doc.Pets == nil {
+		doc.Pets = map[string]*PetBond{}
+	}
+	pb := doc.Pets[req.Pet]
+	if pb == nil {
+		pb = &PetBond{}
+		doc.Pets[req.Pet] = pb
+	}
+	pb.BondDays += rec.Hearts
+	doc.LastVisitDay = today
+	doc.Visits = append(doc.Visits, rec)
+	if len(doc.Visits) > MaxBatchIDs {
+		doc.Visits = doc.Visits[len(doc.Visits)-MaxBatchIDs:]
+	}
+	doc.UpdatedAt = now
+	return rec, true
+}

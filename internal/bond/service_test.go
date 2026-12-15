@@ -308,3 +308,95 @@ func TestLevelFor(t *testing.T) {
 		}
 	}
 }
+
+var visitN int
+
+func visit(t *testing.T, s Service, pet string) VisitResponse {
+	t.Helper()
+	visitN++
+	res, err := s.Visit(context.Background(), "u", VisitRequest{Pet: pet, VisitID: fmt.Sprintf("visit-%04d", visitN)})
+	if err != nil {
+		t.Fatalf("visit: %v", err)
+	}
+	return res
+}
+
+func TestVisitOnePerServerDayAndTwoAfterThreeDays(t *testing.T) {
+	c := &clock{now: t0}
+	r := &fakeRepo{grants: ledgerWith(map[string]time.Time{"Pet_Hare": t0.Add(-time.Hour)})}
+	s := newSvc(r, c)
+
+	if res := visit(t, s, "Pet_Hare"); res.VisitHearts != 1 || res.Pets["Pet_Hare"].BondDays != 1 {
+		t.Fatalf("first visit: %+v", res)
+	}
+	c.Advance(2 * time.Hour) // the same server day
+	if res := visit(t, s, "Pet_Hare"); res.Refused != ReasonAlreadyVisited || res.VisitHearts != 0 || res.Pets["Pet_Hare"].BondDays != 1 {
+		t.Fatalf("same day: %+v", res)
+	}
+	c.Advance(24 * time.Hour) // the next server day
+	if res := visit(t, s, "Pet_Hare"); res.VisitHearts != 1 || res.Pets["Pet_Hare"].BondDays != 2 {
+		t.Fatalf("next day: %+v", res)
+	}
+	c.Advance(3 * 24 * time.Hour) // waited three days
+	res := visit(t, s, "Pet_Hare")
+	if res.VisitHearts != 2 || res.Pets["Pet_Hare"].BondDays != 4 || res.Pets["Pet_Hare"].Level != LevelFor(4) {
+		t.Fatalf("after three days: %+v", res)
+	}
+	if r.doc.LastVisitDay != ServerDay(c.now) {
+		t.Fatalf("lastVisitDay %d, want %d", r.doc.LastVisitDay, ServerDay(c.now))
+	}
+}
+
+func TestVisitResentIdGetsTheSameAnswerOnce(t *testing.T) {
+	c := &clock{now: t0}
+	r := &fakeRepo{grants: ledgerWith(map[string]time.Time{"Pet_Hare": t0.Add(-time.Hour)})}
+	s := newSvc(r, c)
+	req := VisitRequest{Pet: "Pet_Hare", VisitID: "visit-resend"}
+	a, err := s.Visit(context.Background(), "u", req)
+	if err != nil || a.VisitHearts != 1 {
+		t.Fatalf("first: %+v %v", a, err)
+	}
+	writes := r.writes
+	c.Advance(48 * time.Hour)
+	b, err := s.Visit(context.Background(), "u", req)
+	if err != nil || b.VisitHearts != 1 || b.Refused != "" || b.Pets["Pet_Hare"].BondDays != 1 || r.writes != writes {
+		t.Fatalf("resent: %+v writes %d->%d %v", b, writes, r.writes, err)
+	}
+}
+
+func TestVisitUnownedPetIsRefused(t *testing.T) {
+	r := &fakeRepo{}
+	s := newSvc(r, &clock{now: t0})
+	res := visit(t, s, "Pet_Hare")
+	if res.Refused != ReasonUnknownPet || res.VisitHearts != 0 || r.writes != 0 {
+		t.Fatalf("unowned: %+v writes %d", res, r.writes)
+	}
+}
+
+func TestVisitLeavesThePlayHeartAlone(t *testing.T) {
+	c := &clock{now: t0}
+	r := &fakeRepo{grants: ledgerWith(map[string]time.Time{"Pet_Hare": t0.Add(-time.Hour)})}
+	s := newSvc(r, c)
+	play(t, s, "Pet_Hare", 300) // a play heart: the 20 h cooldown starts
+	before := *r.doc.Pets["Pet_Hare"]
+	res := visit(t, s, "Pet_Hare") // during the cooldown
+	pb := r.doc.Pets["Pet_Hare"]
+	if res.VisitHearts != 1 || pb.BondDays != before.BondDays+1 {
+		t.Fatalf("visit in cooldown: %+v", res)
+	}
+	if pb.LastBondAt != before.LastBondAt || pb.SecondsSinceLastBond != before.SecondsSinceLastBond || pb.LastReportAt != before.LastReportAt {
+		t.Fatalf("visit touched the play heart: %+v vs %+v", *pb, before)
+	}
+	if res.Pets["Pet_Hare"].NextHeartInSeconds == 0 {
+		t.Fatalf("cooldown lost")
+	}
+}
+
+func TestVisitValidation(t *testing.T) {
+	s := newSvc(&fakeRepo{}, &clock{now: t0})
+	for _, req := range []VisitRequest{{Pet: "Hare", VisitID: "visit-0001"}, {Pet: "Pet_Hare", VisitID: "short"}, {Pet: "Pet_Hare"}} {
+		if _, err := s.Visit(context.Background(), "u", req); !errors.Is(err, ErrInvalidRequest) {
+			t.Errorf("%+v: %v", req, err)
+		}
+	}
+}
