@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>api-library 系統架構</title>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&family=Noto+Serif:ital@0;1&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@400&display=swap" rel="stylesheet">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --color-paper:   #2d3142;
+      --color-paper-2: #393e53;
+      --color-ink:     #f5f5f5;
+      --color-muted:   #bfc0c0;
+      --color-soft:    #949eb2;
+      --color-rule:    rgba(245,245,245,0.12);
+      --color-accent:  #f08a59;
+      --color-link:    #739fdf;
+      --font-sans:  'Geist', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', system-ui, sans-serif;
+      --font-serif: 'Instrument Serif', 'Noto Serif', 'Noto Serif TC', serif;
+      --font-mono:  'Geist Mono', ui-monospace, monospace;
+    }
+    body { font-family: var(--font-sans); background: var(--color-paper); color: var(--color-ink); min-height: 100vh; padding: 3rem 2rem; }
+    .frame { max-width: 1360px; margin: 0 auto; }
+    .eyebrow { font-family: var(--font-mono); font-size: 0.66rem; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--color-muted); margin-bottom: 0.6rem; }
+    h1 { font-family: var(--font-serif); font-size: clamp(1.75rem, 3vw + 1rem, 2.6rem); font-weight: 400; letter-spacing: -0.01em; line-height: 1.15; margin-bottom: 0.6rem; }
+    .subtitle { font-size: 0.95rem; line-height: 1.6; color: var(--color-muted); max-width: 70ch; margin-bottom: 2.5rem; }
+    .subtitle code, .card code { font-family: var(--font-mono); font-size: 0.85em; color: var(--color-ink); }
+    h2 { font-family: var(--font-serif); font-size: 1.6rem; font-weight: 400; margin: 0 0 0.35rem; }
+    .section { margin-bottom: 3rem; }
+    .section-note { font-size: 0.85rem; color: var(--color-muted); margin-bottom: 1rem; line-height: 1.55; }
+    .diagram-container { width: 100%; overflow-x: auto; border: 1px solid var(--color-rule); border-radius: 8px; }
+    svg.diagram { width: 100%; min-width: 1280px; display: block; }
+    .cards { display: grid; grid-template-columns: 1.15fr 1fr 0.9fr; gap: 1rem; margin-top: 1.25rem; }
+    @media (max-width: 900px) { .cards { grid-template-columns: 1fr; } }
+    .card { background: rgba(245,245,245,0.03); border: 1px solid var(--color-rule); border-radius: 6px; padding: 1.25rem; }
+    .card-header { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem; padding-bottom: 0.8rem; border-bottom: 1px solid var(--color-rule); }
+    .card-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; }
+    .card-dot.ink { background: var(--color-ink); } .card-dot.muted { background: var(--color-muted); } .card-dot.coral { background: var(--color-accent); }
+    .card h3 { font-size: 0.9rem; font-weight: 600; }
+    .card ul { list-style: none; color: var(--color-muted); font-size: 0.82rem; line-height: 1.6; }
+    .card li { margin-bottom: 0.35rem; padding-left: 0.9rem; position: relative; }
+    .card li::before { content: '—'; position: absolute; left: 0; color: rgba(245,245,245,0.25); font-size: 0.75rem; }
+    .footer { margin-top: 2rem; padding-top: 1.25rem; border-top: 1px solid var(--color-rule); font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.04em; color: var(--color-soft); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; }
+    .footer a { color: var(--color-link); text-decoration: none; }
+    @media print {
+      .diagram-container { overflow-x: visible; }
+      svg.diagram { min-width: 0; }
+    }
+  </style>
+</head>
+<body>
+<div class="frame">
+  <p class="eyebrow">Architecture · Diagram Design</p>
+  <h1>api-library 系統架構</h1>
+  <p class="subtitle">Unity 遊戲《Lettuce Make Money》的 Go 後端。Fiber v3 + Firestore，部署在 Google Cloud Run。同一個映像檔部署成兩個服務：給玩家用的公開服務，以及多了 <code>/admin</code> API 與內嵌管理後台的 admin 服務。</p>
+
+  <!-- ===================================================== -->
+  <!-- Diagram 1 · Deployment                                  -->
+  <!-- ===================================================== -->
+  <div class="section">
+    <h2>圖 1 · 部署與外部系統</h2>
+    <p class="section-note">誰呼叫誰：用戶端先向 Firebase Auth 登入，再帶 ID token 呼叫 Cloud Run。資料都存在 Firestore。</p>
+    <div class="diagram-container">
+      <svg class="diagram" viewBox="0 0 1280 632" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="apilib-deploy-title apilib-deploy-desc">
+        <title id="apilib-deploy-title">api-library 部署與外部系統</title>
+        <desc id="apilib-deploy-desc">Unity 用戶端與管理後台經 Firebase Auth 登入後呼叫 Cloud Run 上的公開服務與 admin 服務，兩個服務讀寫 Firestore，公開服務向 Google Play 驗證收據並接收 AdMob 的 SSV 回呼，Cloud Build 以同一個映像檔部署兩個服務。</desc>
+        <defs>
+          <style>
+            .nm { font-family: 'Geist', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; font-size: 12px; font-weight: 600; fill: #f5f5f5; text-anchor: middle; }
+            .sl { font-family: 'Geist Mono', monospace; font-size: 9px; fill: #bfc0c0; text-anchor: middle; }
+            .tg { font-family: 'Geist Mono', monospace; font-size: 7px; letter-spacing: 0.08em; text-anchor: middle; fill: #949eb2; }
+            .al { font-family: 'Geist Mono', monospace; font-size: 8px; letter-spacing: 0.08em; text-anchor: middle; fill: #bfc0c0; }
+            .zl { font-family: 'Geist Mono', monospace; font-size: 7px; letter-spacing: 0.14em; text-anchor: middle; fill: #949eb2; }
+            .lg { font-family: 'Geist', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; font-size: 12px; font-weight: 500; fill: #bfc0c0; }
+            .lh { font-family: 'Geist Mono', monospace; font-size: 8px; letter-spacing: 0.18em; fill: #bfc0c0; }
+          </style>
+          <pattern id="apilib-dots-1" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(245,245,245,0.10)"/>
+          </pattern>
+          <marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bfc0c0"/></marker>
+          <marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#f08a59"/></marker>
+          <marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#739fdf"/></marker>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#2d3142"/>
+        <rect width="100%" height="100%" fill="url(#apilib-dots-1)" opacity="0.55"/>
+
+        <!-- Zone: GCP Cloud Run region -->
+        <rect x="360" y="64" width="248" height="472" rx="8" fill="rgba(245,245,245,0.03)" stroke="rgba(245,245,245,0.10)" stroke-width="0.8"/>
+        <rect x="408" y="68" width="152" height="12" rx="2" fill="#2d3142"/>
+        <text class="zl" x="484" y="77">CLOUD RUN + BUILD · US-CENTRAL1</text>
+
+        <!-- ============ Arrows (before nodes) ============ -->
+        <!-- Unity -> public API (primary) -->
+        <line x1="240" y1="132" x2="384" y2="132" stroke="#f08a59" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <!-- Unity -> Firebase Auth -->
+        <line x1="144" y1="168" x2="144" y2="264" stroke="#739fdf" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <!-- Admin panel -> Firebase Auth -->
+        <line x1="144" y1="432" x2="144" y2="336" stroke="#739fdf" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <!-- Admin panel -> admin service -->
+        <line x1="240" y1="456" x2="384" y2="456" stroke="#739fdf" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <!-- admin service -> panel (serves the embedded UI) -->
+        <line x1="384" y1="480" x2="240" y2="480" stroke="#bfc0c0" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <!-- Cloud Build -> public / admin -->
+        <line x1="484" y1="264" x2="484" y2="168" stroke="#bfc0c0" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <line x1="484" y1="336" x2="484" y2="432" stroke="#bfc0c0" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <!-- public -> Google Play -->
+        <line x1="584" y1="114" x2="1040" y2="114" stroke="#739fdf" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <!-- AdMob -> public (SSV callback) -->
+        <path d="M 1040,212 H 968 Q 960,212 960,204 V 140 Q 960,132 952,132 H 584" fill="none" stroke="#739fdf" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <!-- public -> Firestore -->
+        <path d="M 584,150 H 816 Q 824,150 824,158 V 264" fill="none" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <!-- admin -> Firestore -->
+        <path d="M 584,468 H 816 Q 824,468 824,460 V 336" fill="none" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#arrow)"/>
+
+        <!-- ============ Arrow labels ============ -->
+        <rect x="272" y="110" width="80" height="12" rx="2" fill="#2d3142"/>
+        <text class="al" x="312" y="119" fill="#f08a59" style="fill:#f08a59">API + ID TOKEN</text>
+
+        <rect x="152" y="210" width="44" height="12" rx="2" fill="#2d3142"/>
+        <text class="al" x="174" y="219" style="fill:#739fdf">SIGN IN</text>
+
+        <rect x="152" y="378" width="44" height="12" rx="2" fill="#2d3142"/>
+        <text class="al" x="174" y="387" style="fill:#739fdf">SIGN IN</text>
+
+        <rect x="284" y="436" width="56" height="12" rx="2" fill="#2d3142"/>
+        <text class="al" x="312" y="445" style="fill:#739fdf">ADMIN API</text>
+
+        <rect x="276" y="488" width="72" height="12" rx="2" fill="#2d3142"/>
+        <text class="al" x="312" y="497">SERVES PANEL</text>
+
+        <rect x="492" y="210" width="40" height="12" rx="2" fill="#2d3142"/>
+        <text class="al" x="512" y="219">DEPLOY</text>
+
+        <rect x="492" y="378" width="64" height="12" rx="2" fill="#2d3142"/>
+        <text class="al" x="524" y="387">SAME DIGEST</text>
+
+        <rect x="756" y="94" width="88" height="12" rx="2" fill="#2d3142"/>
+        <text class="al" x="800" y="103" style="fill:#739fdf">VERIFY RECEIPT</text>
+
+        <rect x="880" y="166" width="72" height="12" rx="2" fill="#2d3142"/>
+        <text class="al" x="916" y="175" style="fill:#739fdf">SSV CALLBACK</text>
+
+        <rect x="832" y="200" width="72" height="12" rx="2" fill="#2d3142"/>
+        <text class="al" x="868" y="209">READ / WRITE</text>
+
+        <rect x="832" y="394" width="72" height="12" rx="2" fill="#2d3142"/>
+        <text class="al" x="868" y="403">READ / WRITE</text>
+
+        <!-- ============ Nodes ============ -->
+        <!-- Unity client (input) -->
+        <rect x="48" y="96" width="192" height="72" rx="6" fill="#2d3142"/>
+        <rect x="48" y="96" width="192" height="72" rx="6" fill="rgba(191,192,192,0.10)" stroke="#949eb2" stroke-width="1"/>
+        <rect x="56" y="104" width="40" height="12" rx="2" fill="none" stroke="rgba(148,158,178,0.50)" stroke-width="0.8"/>
+        <text class="tg" x="76" y="113">CLIENT</text>
+        <text class="nm" x="144" y="138">Unity 遊戲用戶端</text>
+        <text class="sl" x="144" y="154">Lettuce Make Money</text>
+
+        <!-- Firebase Auth (external) -->
+        <rect x="48" y="264" width="192" height="72" rx="6" fill="#2d3142"/>
+        <rect x="48" y="264" width="192" height="72" rx="6" fill="rgba(245,245,245,0.03)" stroke="rgba(245,245,245,0.30)" stroke-width="1"/>
+        <rect x="56" y="272" width="48" height="12" rx="2" fill="none" stroke="rgba(245,245,245,0.22)" stroke-width="0.8"/>
+        <text class="tg" x="80" y="281">FIREBASE</text>
+        <text class="nm" x="144" y="306">Firebase Auth</text>
+        <text class="sl" x="144" y="322">ID token · email · Google</text>
+
+        <!-- Admin panel (input) -->
+        <rect x="48" y="432" width="192" height="72" rx="6" fill="#2d3142"/>
+        <rect x="48" y="432" width="192" height="72" rx="6" fill="rgba(191,192,192,0.10)" stroke="#949eb2" stroke-width="1"/>
+        <rect x="56" y="440" width="24" height="12" rx="2" fill="none" stroke="rgba(148,158,178,0.50)" stroke-width="0.8"/>
+        <text class="tg" x="68" y="449">WEB</text>
+        <text class="nm" x="144" y="474">管理後台</text>
+        <text class="sl" x="144" y="490">Vue 3 · PrimeVue · Vite</text>
+
+        <!-- public service (focal) -->
+        <rect x="384" y="96" width="200" height="72" rx="6" fill="#2d3142"/>
+        <rect x="384" y="96" width="200" height="72" rx="6" fill="rgba(240,138,89,0.10)" stroke="#f08a59" stroke-width="1"/>
+        <rect x="392" y="104" width="24" height="12" rx="2" fill="none" stroke="rgba(240,138,89,0.50)" stroke-width="0.8"/>
+        <text class="tg" x="404" y="113" style="fill:#f08a59">RUN</text>
+        <text class="nm" x="484" y="138">api-library 公開服務</text>
+        <text class="sl" x="484" y="154">Go · Fiber v3 · /api/{v}</text>
+
+        <!-- Cloud Build (backend) -->
+        <rect x="384" y="264" width="200" height="72" rx="6" fill="#2d3142"/>
+        <rect x="384" y="264" width="200" height="72" rx="6" fill="#393e53" stroke="#f5f5f5" stroke-width="1"/>
+        <rect x="392" y="272" width="20" height="12" rx="2" fill="none" stroke="rgba(245,245,245,0.40)" stroke-width="0.8"/>
+        <text class="tg" x="402" y="281" style="fill:#f5f5f5">CI</text>
+        <text class="nm" x="484" y="306">Cloud Build 建置</text>
+        <text class="sl" x="484" y="322">deploy.py · cloudbuild.yaml</text>
+
+        <!-- admin service (backend) -->
+        <rect x="384" y="432" width="200" height="72" rx="6" fill="#2d3142"/>
+        <rect x="384" y="432" width="200" height="72" rx="6" fill="#393e53" stroke="#f5f5f5" stroke-width="1"/>
+        <rect x="392" y="440" width="24" height="12" rx="2" fill="none" stroke="rgba(245,245,245,0.40)" stroke-width="0.8"/>
+        <text class="tg" x="404" y="449" style="fill:#f5f5f5">RUN</text>
+        <text class="nm" x="484" y="474">api-library-admin</text>
+        <text class="sl" x="484" y="490">+ /admin API + panel</text>
+
+        <!-- Firestore (store) -->
+        <rect x="728" y="264" width="192" height="72" rx="6" fill="#2d3142"/>
+        <rect x="728" y="264" width="192" height="72" rx="6" fill="rgba(245,245,245,0.05)" stroke="#bfc0c0" stroke-width="1"/>
+        <rect x="736" y="272" width="20" height="12" rx="2" fill="none" stroke="rgba(191,192,192,0.50)" stroke-width="0.8"/>
+        <text class="tg" x="746" y="281" style="fill:#bfc0c0">DB</text>
+        <text class="nm" x="824" y="306">Firestore</text>
+        <text class="sl" x="824" y="322">users/{uid}/private/*</text>
+
+        <!-- Google Play API (external) -->
+        <rect x="1040" y="72" width="192" height="72" rx="6" fill="#2d3142"/>
+        <rect x="1040" y="72" width="192" height="72" rx="6" fill="rgba(245,245,245,0.03)" stroke="rgba(245,245,245,0.30)" stroke-width="1"/>
+        <rect x="1048" y="80" width="24" height="12" rx="2" fill="none" stroke="rgba(245,245,245,0.22)" stroke-width="0.8"/>
+        <text class="tg" x="1060" y="89">EXT</text>
+        <text class="nm" x="1136" y="114">Google Play API</text>
+        <text class="sl" x="1136" y="130">IAP receipt verify</text>
+
+        <!-- AdMob (external) -->
+        <rect x="1040" y="176" width="192" height="72" rx="6" fill="#2d3142"/>
+        <rect x="1040" y="176" width="192" height="72" rx="6" fill="rgba(245,245,245,0.03)" stroke="rgba(245,245,245,0.30)" stroke-width="1"/>
+        <rect x="1048" y="184" width="24" height="12" rx="2" fill="none" stroke="rgba(245,245,245,0.22)" stroke-width="0.8"/>
+        <text class="tg" x="1060" y="193">EXT</text>
+        <text class="nm" x="1136" y="218">AdMob</text>
+        <text class="sl" x="1136" y="234">rewarded ad SSV</text>
+
+        <!-- ============ Legend strip ============ -->
+        <line x1="40" y1="560" x2="1240" y2="560" stroke="rgba(245,245,245,0.10)" stroke-width="0.8"/>
+        <text class="lh" x="40" y="580">LEGEND</text>
+
+        <rect x="40" y="596" width="14" height="10" rx="2" fill="rgba(240,138,89,0.10)" stroke="#f08a59" stroke-width="1"/>
+        <text class="lg" x="60" y="605">焦點服務</text>
+
+        <rect x="152" y="596" width="14" height="10" rx="2" fill="#393e53" stroke="#f5f5f5" stroke-width="1"/>
+        <text class="lg" x="172" y="605">後端 / 建置</text>
+
+        <rect x="276" y="596" width="14" height="10" rx="2" fill="rgba(245,245,245,0.05)" stroke="#bfc0c0" stroke-width="1"/>
+        <text class="lg" x="296" y="605">資料庫</text>
+
+        <rect x="372" y="596" width="14" height="10" rx="2" fill="rgba(245,245,245,0.03)" stroke="rgba(245,245,245,0.30)" stroke-width="1"/>
+        <text class="lg" x="392" y="605">外部服務</text>
+
+        <rect x="484" y="596" width="14" height="10" rx="2" fill="rgba(191,192,192,0.10)" stroke="#949eb2" stroke-width="1"/>
+        <text class="lg" x="504" y="605">用戶端</text>
+
+        <line x1="596" y1="601" x2="624" y2="601" stroke="#f08a59" stroke-width="1.4" marker-end="url(#arrow-accent)"/>
+        <text class="lg" x="632" y="605">主要流程</text>
+
+        <line x1="724" y1="601" x2="752" y2="601" stroke="#739fdf" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+        <text class="lg" x="760" y="605">HTTP 呼叫</text>
+
+        <line x1="860" y1="601" x2="888" y2="601" stroke="#bfc0c0" stroke-width="1.2" marker-end="url(#arrow)"/>
+        <text class="lg" x="896" y="605">資料讀寫</text>
+
+        <line x1="988" y1="601" x2="1016" y2="601" stroke="#bfc0c0" stroke-width="1" stroke-dasharray="4,3" marker-end="url(#arrow)"/>
+        <text class="lg" x="1024" y="605">部署 / 回傳</text>
+      </svg>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-header"><span class="card-dot coral"></span><h3>一個映像檔，兩個服務</h3></div>
+        <ul>
+          <li><code>python deploy.py public</code>：用 Cloud Build 建置映像檔，再部署 <code>api-library</code>。這個服務強制關閉所有 <code>ADMIN_*</code>。</li>
+          <li><code>python deploy.py admin</code>：不重新建置，用同一個 digest 部署 <code>api-library-admin</code>。這個服務多了 <code>/admin</code> API 與管理後台。</li>
+          <li>建置時，管理後台打包進 Go 執行檔（<code>internal/adminui/dist</code>）。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-dot ink"></span><h3>強制更新與登入</h3></div>
+        <ul>
+          <li>用戶端啟動時讀 <code>GET /version</code>。版本低於 <code>CLIENT_MIN_VERSION</code> 時，每個 API 都回 426。</li>
+          <li>遊戲 API 驗證 Firebase ID token。例外：<code>/version</code>、<code>/api/{v}/auth/*</code> 與 AdMob 回呼 <code>/api/{v}/webhooks/admob/ssv</code>。</li>
+          <li>admin 身分依 Firestore <code>users/{uid}.UserRoles</code> 判斷。</li>
+          <li>限流計數存在記憶體。有多個執行個體時，上限按每個執行個體分別計算。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-dot muted"></span><h3>與 Unity 專案的約定</h3></div>
+        <ul>
+          <li>任務型錄從 Unity 資產匯出成 <code>quests.json</code>。</li>
+          <li>改 DTO、端點或任務型錄版本時，必須同時改兩個專案。</li>
+          <li>Unity 的 <code>publish_build.py</code> 用 custom token 呼叫 admin 服務的新聞 API。admin 服務必須設定 <code>ADMIN_ACCEPT_CUSTOM_TOKEN=true</code>。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================== -->
+  <!-- Diagram 2 · Internal layers                             -->
+  <!-- ===================================================== -->
+  <div class="section">
+    <h2>圖 2 · 程式內部分層</h2>
+    <p class="section-note">一個請求從上往下經過的程式層。每個功能模組內部都是 handler → service → repository 三層。</p>
+    <div class="diagram-container">
+      <svg class="diagram" viewBox="0 0 1280 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="apilib-layers-title apilib-layers-desc">
+        <title id="apilib-layers-title">api-library 程式內部分層</title>
+        <desc id="apilib-layers-desc">分層圖：進入點建立依賴注入容器，Fiber 路由掛上中介層，13 個功能模組共用 grant 獎勵帳本與內嵌型錄，最後讀寫 Firestore 與外部服務。</desc>
+        <defs>
+          <style>
+            .ix { font-family: 'Geist Mono', monospace; font-size: 8px; letter-spacing: 0.14em; fill: #bfc0c0; }
+            .ln { font-family: 'Geist', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; font-size: 16px; font-weight: 600; fill: #f5f5f5; }
+            .ls { font-family: 'Geist', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; font-size: 12px; font-weight: 400; fill: #bfc0c0; }
+            .lm { font-family: 'Geist Mono', monospace; font-size: 9px; fill: #bfc0c0; }
+            .rp { font-family: 'Geist Mono', monospace; font-size: 9px; letter-spacing: 0.04em; fill: #949eb2; text-anchor: end; }
+            .ch { fill: rgba(245,245,245,0.04); stroke: rgba(245,245,245,0.28); stroke-width: 0.8; }
+            .ct { font-family: 'Geist Mono', monospace; font-size: 10px; fill: #f5f5f5; text-anchor: middle; }
+            .gc { font-family: 'Geist', 'Noto Sans TC', 'PingFang TC', 'Microsoft JhengHei', sans-serif; font-size: 12px; font-weight: 500; fill: #949eb2; }
+            .dl { font-family: 'Geist Mono', monospace; font-size: 8px; letter-spacing: 0.18em; fill: #bfc0c0; }
+            .cap { font-family: 'Instrument Serif', 'Noto Serif', 'Noto Serif TC', serif; font-style: italic; font-size: 14px; fill: #bfc0c0; }
+          </style>
+          <pattern id="apilib-dots-2" width="22" height="22" patternUnits="userSpaceOnUse">
+            <circle cx="1" cy="1" r="0.9" fill="rgba(245,245,245,0.10)"/>
+          </pattern>
+        </defs>
+
+        <rect width="100%" height="100%" fill="#2d3142"/>
+        <rect width="100%" height="100%" fill="url(#apilib-dots-2)" opacity="0.55"/>
+
+        <!-- Direction column -->
+        <text class="dl" x="48" y="40">REQUEST</text>
+        <line x1="80" y1="52" x2="80" y2="484" stroke="rgba(245,245,245,0.30)" stroke-width="1"/>
+        <polygon points="76,484 84,484 80,492" fill="#bfc0c0"/>
+        <text class="dl" x="60" y="512">DATA</text>
+
+        <!-- Stack outer hairlines -->
+        <line x1="120" y1="48" x2="1240" y2="48" stroke="rgba(245,245,245,0.12)" stroke-width="1"/>
+        <line x1="120" y1="496" x2="1240" y2="496" stroke="rgba(245,245,245,0.12)" stroke-width="1"/>
+
+        <!-- L1 Entry -->
+        <rect x="120" y="48" width="1120" height="72" fill="#393e53"/>
+        <line x1="120" y1="120" x2="1240" y2="120" stroke="rgba(245,245,245,0.12)" stroke-width="1"/>
+        <text class="ix" x="136" y="80">L1</text>
+        <text class="ln" x="176" y="80">進入點 · 啟動</text>
+        <text class="ls" x="176" y="100">載入設定，建立依賴注入容器</text>
+        <rect class="ch" x="400" y="74" width="124" height="20" rx="3"/><text class="ct" x="462" y="87.5">cmd/gcp_cloud_run</text>
+        <rect class="ch" x="532" y="74" width="124" height="20" rx="3"/><text class="ct" x="594" y="87.5">config.yaml + env</text>
+        <rect class="ch" x="664" y="74" width="148" height="20" rx="3"/><text class="ct" x="738" y="87.5">app.FirebaseContainer</text>
+        <rect class="ch" x="820" y="74" width="116" height="20" rx="3"/><text class="ct" x="878" y="87.5">buildinfo.Commit</text>
+        <text class="rp" x="1224" y="87">internal/cmd · app</text>
+
+        <!-- L2 Routing -->
+        <rect x="120" y="120" width="1120" height="72" fill="#2d3142"/>
+        <line x1="120" y1="192" x2="1240" y2="192" stroke="rgba(245,245,245,0.12)" stroke-width="1"/>
+        <text class="ix" x="136" y="152">L2</text>
+        <text class="ln" x="176" y="152">HTTP 路由</text>
+        <text class="ls" x="176" y="172">依設定開關掛上路由群組</text>
+        <rect class="ch" x="400" y="146" width="68" height="20" rx="3"/><text class="ct" x="434" y="159.5">Fiber v3</text>
+        <rect class="ch" x="476" y="146" width="92" height="20" rx="3"/><text class="ct" x="522" y="159.5">GET /version</text>
+        <rect class="ch" x="576" y="146" width="80" height="20" rx="3"/><text class="ct" x="616" y="159.5">/api/{v}/*</text>
+        <rect class="ch" x="664" y="146" width="116" height="20" rx="3"/><text class="ct" x="722" y="159.5">/api/{v}/admin/*</text>
+        <rect class="ch" x="788" y="146" width="136" height="20" rx="3"/><text class="ct" x="856" y="159.5">adminui · Vue panel</text>
+        <text class="rp" x="1224" y="159">internal/route</text>
+
+        <!-- L3 Middleware -->
+        <rect x="120" y="192" width="1120" height="72" fill="#2d3142"/>
+        <line x1="120" y1="264" x2="1240" y2="264" stroke="rgba(245,245,245,0.12)" stroke-width="1"/>
+        <text class="ix" x="136" y="224">L3</text>
+        <text class="ln" x="176" y="224">中介層</text>
+        <text class="ls" x="176" y="244">版本檢查、驗證身分、限流</text>
+        <rect class="ch" x="400" y="218" width="112" height="20" rx="3"/><text class="ct" x="456" y="231.5">clientver → 426</text>
+        <rect class="ch" x="520" y="218" width="104" height="20" rx="3"/><text class="ct" x="572" y="231.5">FirebaseAuthMw</text>
+        <rect class="ch" x="632" y="218" width="148" height="20" rx="3"/><text class="ct" x="706" y="231.5">RequireSignInProvider</text>
+        <rect class="ch" x="788" y="218" width="92" height="20" rx="3"/><text class="ct" x="834" y="231.5">RequireAdmin</text>
+        <rect class="ch" x="888" y="218" width="92" height="20" rx="3"/><text class="ct" x="934" y="231.5">rate limiter</text>
+        <text class="rp" x="1224" y="231">internal/auth · clientver</text>
+
+        <!-- L4 Feature modules (taller: group captions) -->
+        <rect x="120" y="264" width="1120" height="88" fill="#2d3142"/>
+        <line x1="120" y1="352" x2="1240" y2="352" stroke="rgba(245,245,245,0.12)" stroke-width="1"/>
+        <text class="ix" x="136" y="300">L4</text>
+        <text class="ln" x="176" y="300">功能模組</text>
+        <text class="lm" x="176" y="320">handler → service → repo</text>
+        <text class="gc" x="400" y="294">進度</text>
+        <text class="gc" x="524" y="294">經濟</text>
+        <text class="gc" x="804" y="294">寵物</text>
+        <text class="gc" x="916" y="294">內容 · 帳號</text>
+        <rect class="ch" x="400" y="304" width="48" height="20" rx="3"/><text class="ct" x="424" y="317.5">quest</text>
+        <rect class="ch" x="456" y="304" width="44" height="20" rx="3"/><text class="ct" x="478" y="317.5">save</text>
+        <rect class="ch" x="524" y="304" width="36" height="20" rx="3"/><text class="ct" x="542" y="317.5">gem</text>
+        <rect class="ch" x="568" y="304" width="48" height="20" rx="3"/><text class="ct" x="592" y="317.5">gacha</text>
+        <rect class="ch" x="624" y="304" width="36" height="20" rx="3"/><text class="ct" x="642" y="317.5">iap</text>
+        <rect class="ch" x="668" y="304" width="56" height="20" rx="3"/><text class="ct" x="696" y="317.5">redeem</text>
+        <rect class="ch" x="732" y="304" width="48" height="20" rx="3"/><text class="ct" x="756" y="317.5">adssv</text>
+        <rect class="ch" x="804" y="304" width="36" height="20" rx="3"/><text class="ct" x="822" y="317.5">pet</text>
+        <rect class="ch" x="848" y="304" width="44" height="20" rx="3"/><text class="ct" x="870" y="317.5">bond</text>
+        <rect class="ch" x="916" y="304" width="44" height="20" rx="3"/><text class="ct" x="938" y="317.5">news</text>
+        <rect class="ch" x="968" y="304" width="44" height="20" rx="3"/><text class="ct" x="990" y="317.5">user</text>
+        <rect class="ch" x="1020" y="304" width="60" height="20" rx="3"/><text class="ct" x="1050" y="317.5">account</text>
+        <rect class="ch" x="1088" y="304" width="60" height="20" rx="3"/><text class="ct" x="1118" y="317.5">apiinfo</text>
+        <text class="rp" x="1224" y="342">internal/&lt;module&gt;</text>
+
+        <!-- L5 Shared model + catalogs (FOCAL) -->
+        <rect x="120" y="352" width="1120" height="72" fill="rgba(240,138,89,0.10)"/>
+        <rect x="120" y="352" width="1120" height="72" fill="none" stroke="#f08a59" stroke-width="1"/>
+        <text class="ix" x="136" y="384" style="fill:#f08a59;font-weight:600">L5</text>
+        <text class="ln" x="176" y="384">共用模型 · 型錄</text>
+        <text class="ls" x="176" y="404">獎勵帳本與內嵌 JSON 型錄</text>
+        <rect x="400" y="378" width="92" height="20" rx="3" fill="rgba(240,138,89,0.14)" stroke="#f08a59" stroke-width="1"/><text class="ct" x="446" y="391.5" style="fill:#f08a59">grant ledger</text>
+        <rect class="ch" x="500" y="378" width="92" height="20" rx="3"/><text class="ct" x="546" y="391.5">item catalog</text>
+        <rect class="ch" x="600" y="378" width="88" height="20" rx="3"/><text class="ct" x="644" y="391.5">quests.json</text>
+        <rect class="ch" x="696" y="378" width="80" height="20" rx="3"/><text class="ct" x="736" y="391.5">items.json</text>
+        <rect class="ch" x="784" y="378" width="72" height="20" rx="3"/><text class="ct" x="820" y="391.5">pool.json</text>
+        <text class="rp" x="1224" y="391" style="fill:#f08a59">internal/grant · item</text>
+
+        <!-- L6 Data + external -->
+        <rect x="120" y="424" width="1120" height="72" fill="#252837"/>
+        <text class="ix" x="136" y="456">L6</text>
+        <text class="ln" x="176" y="456">資料 · 外部服務</text>
+        <text class="ls" x="176" y="476">沒有 Redis，狀態都在 Firestore</text>
+        <rect class="ch" x="400" y="450" width="72" height="20" rx="3"/><text class="ct" x="436" y="463.5">Firestore</text>
+        <rect class="ch" x="480" y="450" width="100" height="20" rx="3"/><text class="ct" x="530" y="463.5">Firebase Auth</text>
+        <rect class="ch" x="588" y="450" width="112" height="20" rx="3"/><text class="ct" x="644" y="463.5">Google Play API</text>
+        <rect class="ch" x="708" y="450" width="72" height="20" rx="3"/><text class="ct" x="744" y="463.5">AdMob SSV</text>
+        <text class="rp" x="1224" y="463">managed services</text>
+
+        <!-- Caption -->
+        <text class="dl" x="120" y="532">FOCAL LAYER</text>
+        <text class="cap" x="232" y="533">grant 帳本以 ID 去重，每筆獎勵只發一次。用戶端套用獎勵後，隨下一次存檔回報已領取。</text>
+      </svg>
+    </div>
+
+    <div class="cards">
+      <div class="card">
+        <div class="card-header"><span class="card-dot coral"></span><h3>共用 grant 帳本的模組</h3></div>
+        <ul>
+          <li><code>quest</code>、<code>save</code>、<code>gem</code>、<code>gacha</code>、<code>iap</code>、<code>redeem</code>、<code>pet</code>、<code>bond</code> 都引用 <code>internal/grant</code> 的獎勵帳本。</li>
+          <li>帳本存在 <code>users/{uid}/private/grants</code>，每位玩家一份文件。</li>
+          <li>Firestore 安全規則禁止用戶端存取 <code>users/{uid}/private/*</code>。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-dot ink"></span><h3>啟動時驗證的型錄</h3></div>
+        <ul>
+          <li>任務、道具、扭蛋池都以 JSON 內嵌在執行檔裡。</li>
+          <li>服務啟動時驗證型錄。格式錯誤時，服務無法啟動。</li>
+          <li>admin 的 <code>/admin/info</code> 與 <code>/admin/catalogs</code> 會回報目前的型錄版本。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <div class="card-header"><span class="card-dot muted"></span><h3>deploy.py 不部署的進入點</h3></div>
+        <ul>
+          <li><code>internal/cmd/api</code>：另一個伺服器進入點，使用 PostgreSQL、Redis、Elasticsearch。<code>Dockerfile</code> 與 <code>docker-compose.yml</code> 使用它，<code>deploy.py</code> 不部署它。</li>
+          <li>Meta 付款 webhook（<code>pkg/platform_helper/meta</code>）只掛在這個進入點。</li>
+          <li>Photon helper 目前沒有程式引用。</li>
+          <li><code>internal/cmd/cronjob</code> 的 <code>main()</code> 目前是空的。</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="footer">
+    <span>來源：github.com/hyperbting/api-library · master @ 0545b1c（2026-12-15）</span>
+    <span>Diagram Design · dark</span>
+  </div>
+</div>
+</body>
+</html>
