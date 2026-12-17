@@ -13,7 +13,10 @@ import (
 	"api-library/internal/news"
 	"api-library/internal/pet"
 	"api-library/internal/quest"
+	"api-library/internal/user"
 	"fmt"
+	"log"
+	"strconv"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -108,6 +111,7 @@ func setupAdminRoutes(router fiber.Router, cfg *config.AppConfig, container *app
 	mountAdminNewsRoutes(admin, container.NewsHdl)
 	mountAdminGemRoutes(admin, container.GemHdl, container.IapHdl)
 	mountAdminAccountRoutes(admin, container.AccountHdl)
+	mountAdminUsersRoutes(admin, container.UserFirestore)
 	mountAdminBondRoutes(admin, container.BondHdl)
 	mountAdminPetRoutes(admin, container.PetAdmin)
 }
@@ -121,6 +125,28 @@ func mountAdminPetRoutes(admin fiber.Router, h *pet.AdminHandler) {
 	}
 	admin.Get("/pets/user", h.AdminUser)
 	admin.Post("/pets/change", userLimiter(30), h.AdminChange)
+}
+
+
+// mountAdminUsersRoutes: the panel's Users page. List users and modify admin privileges.
+func mountAdminUsersRoutes(admin fiber.Router, firestoreRepo user.UserRepository) {
+	if firestoreRepo == nil {
+		return
+	}
+	admin.Get("/users", userLimiter(30), func(c fiber.Ctx) error {
+		pageToken := c.Query("pageToken")
+		pageSize := 500
+		if v := c.Query("pageSize"); v != "" {
+			pageSize, _ = strconv.Atoi(v)
+		}
+		searchUID := c.Query("search")
+		page, err := firestoreRepo.List(c.Context(), pageSize, pageToken, searchUID)
+		if err != nil {
+			log.Printf("[admin] users list: %v", err)
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to list users"})
+		}
+		return c.JSON(page)
+	})
 }
 
 // mountAdminBondRoutes: read and repair a player's hearts (the bond record) by uid. The router must already demand the

@@ -2,6 +2,7 @@ package user
 
 import (
 	"context"
+	"fmt"
 
 	"gorm.io/gorm"
 )
@@ -22,6 +23,9 @@ type UserRepository interface {
 
 	// Deletion / Unlinking
 	Delete(ctx context.Context, id string) error
+
+	// Admin list
+	List(ctx context.Context, pageSize int, pageToken string, searchUID string) (*Page, error)
 }
 
 type userRepoImpl struct {
@@ -75,4 +79,37 @@ func (r *userRepoImpl) UpdatePassword(ctx context.Context, userID string, passwo
 
 func (r *userRepoImpl) Delete(ctx context.Context, id string) error {
 	return r.writeDB.WithContext(ctx).Delete(&User{}, "id = ?", id).Error
+}
+
+func (r *userRepoImpl) List(ctx context.Context, pageSize int, pageToken string, searchUID string) (*Page, error) {
+	if pageSize <= 0 {
+		pageSize = defaultPageSize
+	}
+	if pageSize > maxPageSize {
+		pageSize = maxPageSize
+	}
+	query := r.readOnlyDB.WithContext(ctx).Model(&User{})
+	if searchUID != "" {
+		query = query.Where("id = ?", searchUID)
+	} else if pageToken != "" {
+		query = query.Where("id > ?", pageToken)
+	}
+	var users []User
+	if err := query.Order("id").Limit(pageSize).Find(&users).Error; err != nil {
+		return nil, err
+	}
+	page := &Page{Accounts: make([]Row, len(users)), Scanned: len(users)}
+	for i := range users {
+		u := &users[i]
+		page.Accounts[i] = Row{
+			UID:         fmt.Sprintf("%d", u.ID),
+			Providers:   []Provider{},
+			CreatedAt:   &u.CreatedAt,
+		}
+	}
+	if len(page.Accounts) > 0 {
+		lastID := page.Accounts[len(page.Accounts)-1].UID
+		page.NextPageToken = lastID
+	}
+	return page, nil
 }

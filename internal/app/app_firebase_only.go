@@ -65,6 +65,7 @@ type FirebaseContainer struct {
 	UserHdl *user.Handler
 	//FirebaseAuth    *auth.Client
 	//StorageClient *storage.Client
+	UserFirestore user.UserRepository
 }
 
 // NewFirebaseContainer returns (nil, nil) when Firebase is disabled; callers must nil-check the result
@@ -101,6 +102,7 @@ func NewFirebaseContainer(ctx context.Context, appCfg *config.AppConfig) (*Fireb
 		if err != nil {
 			return nil, fmt.Errorf("failed to init firebase firestore: %w", err)
 		}
+		container.UserFirestore = user.NewFirestoreRepository(container.Firestore)
 
 		// Quest catalog is embedded at build time; an invalid one fails the boot
 		catalog, err := quest.LoadCatalog()
