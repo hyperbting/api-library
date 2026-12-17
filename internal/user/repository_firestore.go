@@ -204,6 +204,12 @@ func (r *FirestoreUserRepository) List(ctx context.Context, pageSize int, pageTo
 	}, nil
 }
 
+// UpdateRoles updates the UserRoles field for a user document by UID.
+func (r *FirestoreUserRepository) UpdateRoles(ctx context.Context, uid string, roles []string) error {
+	_, err := r.col.Doc(uid).Update(ctx, []firestore.Update{{Path: fRoles, Value: roles}})
+	return err
+}
+
 func extractTime(data map[string]any, key string) *time.Time {
 	if t, ok := data[key].(time.Time); ok {
 		return &t

@@ -26,6 +26,9 @@ type UserRepository interface {
 
 	// Admin list
 	List(ctx context.Context, pageSize int, pageToken string, searchUID string) (*Page, error)
+
+	// Admin privileges
+	UpdateRoles(ctx context.Context, uid string, roles []string) error
 }
 
 type userRepoImpl struct {
@@ -112,4 +115,17 @@ func (r *userRepoImpl) List(ctx context.Context, pageSize int, pageToken string,
 		page.NextPageToken = lastID
 	}
 	return page, nil
+}
+
+func (r *userRepoImpl) UpdateRoles(ctx context.Context, id string, roles []string) error {
+	var usr User
+	if err := r.writeDB.WithContext(ctx).Model(&User{}).Where("id = ?", id).First(&usr).Error; err != nil {
+		return err
+	}
+	userRoles := make(UserRoles, len(roles))
+	for i, role := range roles {
+		userRoles[i] = UserRoleType(role)
+	}
+	usr.Roles = userRoles
+	return r.writeDB.WithContext(ctx).Save(&usr).Error
 }

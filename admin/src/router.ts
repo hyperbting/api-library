@@ -14,6 +14,7 @@ export const router = createRouter({
     { path: '/gems', name: 'gems', component: () => import('./views/GemsView.vue') },
     { path: '/accounts', name: 'accounts', component: () => import('./views/AccountsView.vue') },
     { path: '/pets', name: 'pets', component: () => import('./views/PetsView.vue') },
+    { path: '/users', name: 'users', component: () => import('./views/UsersView.vue') },
   ],
 })
 
@@ -24,7 +25,7 @@ router.beforeEach(async (to) => {
   // The register page exists only when the server mounted POST /admin/register (ADMIN_REGISTER_EMAIL).
   if (to.name === 'register') {
     if (session.isAdmin) return { name: 'home' }
-    if (!session.config?.register.email) return { name: 'login' }
+    if (!session.config?.register?.email) return { name: 'login' }
     return
   }
   if (to.name !== 'login' && !session.isAdmin) return { name: 'login' }

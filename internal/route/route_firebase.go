@@ -147,6 +147,20 @@ func mountAdminUsersRoutes(admin fiber.Router, firestoreRepo user.UserRepository
 		}
 		return c.JSON(page)
 	})
+	admin.Put("/users/:uid", userLimiter(30), func(c fiber.Ctx) error {
+		uid := c.Params(":uid")
+		var req struct {
+			Roles []string `json:"roles"`
+		}
+		if err := c.Bind().JSON(&req); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid request"})
+		}
+		if err := firestoreRepo.UpdateRoles(c.Context(), uid, req.Roles); err != nil {
+			log.Printf("[admin] user roles update: %v", err)
+			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to update roles"})
+		}
+		return c.JSON(fiber.Map{"uid": uid, "roles": req.Roles})
+	})
 }
 
 // mountAdminBondRoutes: read and repair a player's hearts (the bond record) by uid. The router must already demand the
