@@ -152,7 +152,7 @@ onMounted(() => load())
       <template #title>{{ registeredOnly ? 'Registered players' : 'All users' }}</template>
       <template #subtitle>
         {{ registeredOnly
-          ? 'Players linked to an email account or to Play Games / Game Center / Apple / Google. Guests are left out, so a page can show few rows.'
+          ? 'Players linked to an email account (listed first) or to Play Games / Game Center / Apple / Google. Guests are left out, so a page can show few rows.'
           : 'Every document of the Firestore users collection, guests included. Toggle roles with the tags; changes save at once.' }}
       </template>
       <template #content>
