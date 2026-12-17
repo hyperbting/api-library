@@ -103,7 +103,7 @@ func NewFirebaseContainer(ctx context.Context, appCfg *config.AppConfig) (*Fireb
 			return nil, fmt.Errorf("failed to init firebase firestore: %w", err)
 		}
 		container.UsersHdl = account.NewUsersHandler(account.NewUsers(
-			user.NewFirestoreRepository(container.Firestore), account.FirebaseLookup{Client: fbAuthClient}))
+			user.NewFirestoreUsers(container.Firestore), account.FirebaseSource{Client: fbAuthClient}))
 
 		// Quest catalog is embedded at build time; an invalid one fails the boot
 		catalog, err := quest.LoadCatalog()

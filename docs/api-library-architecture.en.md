@@ -92,7 +92,7 @@ Go backend of the Unity game "Lettuce Make Money". HTTP framework Fiber v3. Data
 | bond | pets | pets' hearts, story reports, daily visit | yes |
 | news | content | news items; dev items visible to admins only | no |
 | user | account | email/password login/register, stateless JWT access tokens | no |
-| account | account | players linked to Play Games / Game Center (read from Firebase Auth), admin list | no |
+| account | account | admin lists: the Users page (Firestore `users` + Firebase Auth links, roles) and the older linked-players list (Firebase Auth) | no |
 | apiinfo | content | `/admin/info` and `/admin/catalogs`: build, revision, catalog versions | no |
 
 Cross-module dependencies: `gem` gets a warp gate from `quest`; `gacha` gets a lesson gate from `quest` and spends from the `gem` document; `gem` optionally requires `adssv` verification.
@@ -184,6 +184,8 @@ Admin routes, mounted only when `admin.enabled=true`. Group `/api/{v}/admin` mid
 | POST | `/api/{v}/admin/gems/gift` | gem, 30/min |
 | GET | `/api/{v}/admin/iap/orders` | iap |
 | GET | `/api/{v}/admin/accounts` | account, 30/min |
+| GET | `/api/{v}/admin/users` | account: every `users` document with its Firebase Auth links and roles; `?pageToken=&pageSize=&search=&role=&registered=true`, 30/min |
+| PUT | `/api/{v}/admin/users/{uid}` | account: replace `UserRoles` (known roles only; not your own admin role), 30/min |
 | GET/PUT | `/api/{v}/admin/bond` | bond (any uid), PUT 30/min |
 | GET | `/api/{v}/admin/pets/user` | pet |
 | POST | `/api/{v}/admin/pets/change` | pet, 30/min |

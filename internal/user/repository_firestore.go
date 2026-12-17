@@ -29,6 +29,11 @@ type FirestoreUserRepository struct {
 // NewFirestoreRepository stores email players in Firestore, for the Cloud Run service that has no SQL database.
 // Only the lookups the email login and register flows use are supported; lookups by numeric ID are not.
 func NewFirestoreRepository(client *firestore.Client) UserRepository {
+	return NewFirestoreUsers(client)
+}
+
+// NewFirestoreUsers is NewFirestoreRepository with the admin listing methods (ListPlatform, Rows) in reach.
+func NewFirestoreUsers(client *firestore.Client) *FirestoreUserRepository {
 	return &FirestoreUserRepository{client: client, col: client.Collection(UsersCollection)}
 }
 
@@ -224,9 +229,20 @@ func (r *FirestoreUserRepository) List(ctx context.Context, q ListQuery) (*Page,
 // listByRole pages through the users documents whose UserRoles contains role, by document id. The page token is
 // the last document id of the previous page.
 func (r *FirestoreUserRepository) listByRole(ctx context.Context, role string, pageSize int, pageToken string) (*Page, error) {
-	q := r.col.Where(fRoles, "array-contains", role).OrderBy(firestore.DocumentID, firestore.Asc).Limit(pageSize)
-	if pageToken != "" {
-		q = q.StartAfter(pageToken)
+	return r.queryPage(ctx, r.col.Where(fRoles, "array-contains", role), pageSize, pageToken)
+}
+
+// ListPlatform returns one page of the users documents of one platform (the email players: DevicePlatformEMAIL),
+// by document id. It reads only those documents. afterID is the previous page's NextPageToken.
+func (r *FirestoreUserRepository) ListPlatform(ctx context.Context, platform DevicePlatform, pageSize int, afterID string) (*Page, error) {
+	return r.queryPage(ctx, r.col.Where(fPlatform, "==", string(platform)), clampPageSize(pageSize), afterID)
+}
+
+// queryPage runs q in document-id order after afterID; NextPageToken is the last id of a full page.
+func (r *FirestoreUserRepository) queryPage(ctx context.Context, q firestore.Query, pageSize int, afterID string) (*Page, error) {
+	q = q.OrderBy(firestore.DocumentID, firestore.Asc).Limit(pageSize)
+	if afterID != "" {
+		q = q.StartAfter(afterID)
 	}
 	snaps, err := q.Documents(ctx).GetAll()
 	if err != nil {
@@ -240,6 +256,34 @@ func (r *FirestoreUserRepository) listByRole(ctx context.Context, role string, p
 		page.NextPageToken = snaps[len(snaps)-1].Ref.ID
 	}
 	return page, nil
+}
+
+// Rows reads the users documents of the given ids in one batch get (one read each), in the same order. An id
+// without a document gives a row with no roles and no links.
+func (r *FirestoreUserRepository) Rows(ctx context.Context, ids []string) ([]Row, error) {
+	rows := make([]Row, len(ids))
+	refs := make([]*firestore.DocumentRef, 0, len(ids))
+	at := make([]int, 0, len(ids))
+	for i, id := range ids {
+		rows[i] = rowFromDoc(id, nil)
+		if validDocID(id) {
+			refs = append(refs, r.col.Doc(id))
+			at = append(at, i)
+		}
+	}
+	if len(refs) == 0 {
+		return rows, nil
+	}
+	snaps, err := r.client.GetAll(ctx, refs)
+	if err != nil {
+		return nil, err
+	}
+	for j, snap := range snaps {
+		if snap != nil && snap.Exists() {
+			rows[at[j]] = rowFromDoc(ids[at[j]], snap.Data())
+		}
+	}
+	return rows, nil
 }
 
 // UpdateRoles replaces UserRoles on users/{uid}. A player with sub-collections but no document gets the document

@@ -22,9 +22,38 @@ type fakeLister struct {
 	setUID   string
 	setRoles []string
 	setErr   error
+
+	email     map[string]*user.Page // ListPlatform pages by afterID
+	docs      map[string]user.Row   // Rows: documents that exist
+	listCalls int
+	rowCalls  [][]string
+}
+
+func (f *fakeLister) ListPlatform(_ context.Context, platform user.DevicePlatform, _ int, afterID string) (*user.Page, error) {
+	if platform != user.DevicePlatformEMAIL {
+		return nil, fmt.Errorf("platform %q", platform)
+	}
+	if p, ok := f.email[afterID]; ok {
+		return p, nil
+	}
+	return &user.Page{Accounts: []user.Row{}}, nil
+}
+
+func (f *fakeLister) Rows(_ context.Context, ids []string) ([]user.Row, error) {
+	f.rowCalls = append(f.rowCalls, ids)
+	rows := make([]user.Row, len(ids))
+	for i, id := range ids {
+		if d, ok := f.docs[id]; ok {
+			rows[i] = d
+		} else {
+			rows[i] = row(id)
+		}
+	}
+	return rows, nil
 }
 
 func (f *fakeLister) List(_ context.Context, q user.ListQuery) (*user.Page, error) {
+	f.listCalls++
 	f.gotToken, f.gotRole = q.PageToken, q.Role
 	return f.page, nil
 }
@@ -34,9 +63,20 @@ func (f *fakeLister) UpdateRoles(_ context.Context, uid string, roles []string) 
 	return f.setErr
 }
 
+type authPage struct {
+	users []*auth.ExportedUserRecord
+	next  string
+}
+
 type fakeLookup struct {
 	recs  map[string]*auth.UserRecord
 	calls [][]string
+	pages map[string]authPage // Users pages by token
+}
+
+func (f *fakeLookup) Users(_ context.Context, _ int, token string) ([]*auth.ExportedUserRecord, string, error) {
+	p := f.pages[token]
+	return p.users, p.next, nil
 }
 
 func (f *fakeLookup) Lookup(_ context.Context, uids []string) ([]*auth.UserRecord, error) {
@@ -105,8 +145,9 @@ func TestUsersPageListsEveryDocument(t *testing.T) {
 	}
 }
 
-func TestUsersPageRegisteredOnly(t *testing.T) {
-	page, err := NewUsers(&fakeLister{page: samplePage()}, sampleLookup()).Page(context.Background(), user.ListQuery{}, true)
+// With a role (or a search) the registered filter runs on the normal page.
+func TestUsersPageRegisteredWithRole(t *testing.T) {
+	page, err := NewUsers(&fakeLister{page: samplePage()}, sampleLookup()).Page(context.Background(), user.ListQuery{Role: "player"}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,5 +239,85 @@ func TestAdminListPassesQuery(t *testing.T) {
 	}
 	if bad.StatusCode != 400 {
 		t.Fatalf("unknown role filter: %d", bad.StatusCode)
+	}
+}
+
+func exported(r *auth.UserRecord) *auth.ExportedUserRecord {
+	return &auth.ExportedUserRecord{UserRecord: r}
+}
+
+// The registered list without a role: email players first (a query on platform), then the linked Firebase Auth
+// accounts, whose documents are read only for them.
+func TestRegisteredPageEmailThenAuth(t *testing.T) {
+	email := func(id string) user.Row {
+		return row(id, user.Provider{ProviderID: "email", Label: "Email", PlatformUID: strings.TrimPrefix(id, "e|")})
+	}
+	lister := &fakeLister{
+		email: map[string]*user.Page{
+			"":    {Accounts: []user.Row{email("e|a"), email("e|b")}, Scanned: 2, NextPageToken: "e|b"},
+			"e|b": {Accounts: []user.Row{email("e|c")}, Scanned: 1},
+		},
+		docs: map[string]user.Row{"pgs": {UID: "pgs", Providers: []user.Provider{}, Roles: []string{"developer"}}},
+	}
+	lookup := &fakeLookup{pages: map[string]authPage{
+		"": {next: "t2", users: []*auth.ExportedUserRecord{
+			exported(authRec("guest")),
+			exported(authRec("pgs", &auth.UserInfo{ProviderID: "playgames.google.com", UID: "g1"})),
+			exported(authRec("admin", &auth.UserInfo{ProviderID: "password", UID: "admin@x.y"})),
+		}},
+		"t2": {users: []*auth.ExportedUserRecord{exported(authRec("gc", &auth.UserInfo{ProviderID: "gc.apple.com", UID: "G:9"}))}},
+	}}
+	svc := NewUsers(lister, lookup)
+	uids := func(p *user.Page) string {
+		var ids []string
+		for _, r := range p.Accounts {
+			ids = append(ids, r.UID)
+		}
+		return strings.Join(ids, ",")
+	}
+	ctx := context.Background()
+
+	p1, err := svc.Page(ctx, user.ListQuery{}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uids(p1) != "e|a,e|b" || p1.NextPageToken != "e:e|b" || len(lookup.calls)+len(lister.rowCalls) != 0 {
+		t.Fatalf("page 1: %s next=%q", uids(p1), p1.NextPageToken)
+	}
+
+	// The email players run out: the same page carries on into Auth.
+	p2, err := svc.Page(ctx, user.ListQuery{PageToken: p1.NextPageToken}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uids(p2) != "e|c,pgs" || p2.NextPageToken != "a:t2" || p2.Scanned != 4 {
+		t.Fatalf("page 2: %s next=%q scanned=%d", uids(p2), p2.NextPageToken, p2.Scanned)
+	}
+	if len(lister.rowCalls) != 1 || strings.Join(lister.rowCalls[0], ",") != "pgs" {
+		t.Fatalf("documents read: %v", lister.rowCalls)
+	}
+	pgs := p2.Accounts[1]
+	if len(pgs.Roles) != 1 || pgs.Roles[0] != "developer" || len(pgs.Providers) != 1 || pgs.Providers[0].Label != "Play Games" || pgs.LastSignIn == nil {
+		t.Fatalf("pgs row: %+v", pgs)
+	}
+
+	p3, err := svc.Page(ctx, user.ListQuery{PageToken: p2.NextPageToken}, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if uids(p3) != "gc" || p3.NextPageToken != "" {
+		t.Fatalf("page 3: %s next=%q", uids(p3), p3.NextPageToken)
+	}
+	if lister.listCalls != 0 {
+		t.Fatalf("the full scan ran %d times", lister.listCalls)
+	}
+
+	app := usersApp(NewUsersHandler(svc))
+	res, err := app.Test(httptest.NewRequest("GET", "/admin/users?registered=true&pageToken=zz", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res.StatusCode != 400 {
+		t.Fatalf("bad token: %d", res.StatusCode)
 	}
 }
