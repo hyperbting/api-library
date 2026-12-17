@@ -149,8 +149,23 @@ func (r *FirestoreUserRepository) List(ctx context.Context, pageSize int, pageTo
 		}
 		data := snap.Data()
 		createdAt := extractTime(data, fCreatedAt)
+		row := Row{UID: searchUID, CreatedAt: createdAt}
+		if user := fromDoc(data); user != nil && user.UserIdentity.Platform != "" {
+			switch user.UserIdentity.Platform {
+			case DevicePlatformGOOGLE:
+				row.Providers = []Provider{{ProviderID: "google", Label: "Google", PlatformUID: user.UserIdentity.PlatformUUID}}
+			case DevicePlatformAPPLE:
+				row.Providers = []Provider{{ProviderID: "apple", Label: "Apple", PlatformUID: user.UserIdentity.PlatformUUID}}
+			case DevicePlatformSTEAM:
+				row.Providers = []Provider{{ProviderID: "steam", Label: "Steam", PlatformUID: user.UserIdentity.PlatformUUID}}
+			case DevicePlatformPICO:
+				row.Providers = []Provider{{ProviderID: "pico", Label: "Pico", PlatformUID: user.UserIdentity.PlatformUUID}}
+			case DevicePlatformWORKER:
+				row.Providers = []Provider{{ProviderID: "worker", Label: "Worker", PlatformUID: user.UserIdentity.PlatformUUID}}
+			}
+		}
 		return &Page{
-			Accounts: []Row{{UID: searchUID, Providers: []Provider{}, CreatedAt: createdAt}},
+			Accounts: []Row{row},
 			Scanned:  1,
 		}, nil
 	}
@@ -190,11 +205,25 @@ func (r *FirestoreUserRepository) List(ctx context.Context, pageSize int, pageTo
 	for _, d := range docs {
 		data := d.Data()
 		createdAt := extractTime(data, fCreatedAt)
-		accounts = append(accounts, Row{
+		row := Row{
 			UID:         d.Ref.ID,
-			Providers:   []Provider{},
 			CreatedAt:   createdAt,
-		})
+		}
+		if user := fromDoc(data); user != nil && user.UserIdentity.Platform != "" {
+			switch user.UserIdentity.Platform {
+			case DevicePlatformGOOGLE:
+				row.Providers = []Provider{{ProviderID: "google", Label: "Google", PlatformUID: user.UserIdentity.PlatformUUID}}
+			case DevicePlatformAPPLE:
+				row.Providers = []Provider{{ProviderID: "apple", Label: "Apple", PlatformUID: user.UserIdentity.PlatformUUID}}
+			case DevicePlatformSTEAM:
+				row.Providers = []Provider{{ProviderID: "steam", Label: "Steam", PlatformUID: user.UserIdentity.PlatformUUID}}
+			case DevicePlatformPICO:
+				row.Providers = []Provider{{ProviderID: "pico", Label: "Pico", PlatformUID: user.UserIdentity.PlatformUUID}}
+			case DevicePlatformWORKER:
+				row.Providers = []Provider{{ProviderID: "worker", Label: "Worker", PlatformUID: user.UserIdentity.PlatformUUID}}
+			}
+		}
+		accounts = append(accounts, row)
 	}
 	nextPageToken := docs[len(docs)-1].Ref.ID
 	return &Page{

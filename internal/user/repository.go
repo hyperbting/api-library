@@ -18,8 +18,8 @@ type UserRepository interface {
 
 	// Updates
 	Update(ctx context.Context, user *User) error
-	UpdatePassword(ctx context.Context, userID string, passwordHash string) error
-	// UpdateLastIP(ctx context.Context, userID string, ip string) error
+	UpdatePassword(ctx context.Context, id string, passwordHash string) error
+	// UpdateLastIP(ctx context.Context, id string, ip string) error
 
 	// Deletion / Unlinking
 	Delete(ctx context.Context, id string) error
@@ -72,12 +72,12 @@ func (r *userRepoImpl) Update(ctx context.Context, user *User) error {
 	return r.writeDB.WithContext(ctx).Save(user).Error
 }
 
-func (r *userRepoImpl) UpdatePassword(ctx context.Context, userID string, passwordHash string) error {
-	return r.writeDB.WithContext(ctx).Model(&User{}).Where("id = ?", userID).Update("password_hash", passwordHash).Error
+func (r *userRepoImpl) UpdatePassword(ctx context.Context, id string, passwordHash string) error {
+	return r.writeDB.WithContext(ctx).Model(&User{}).Where("id = ?", id).Update("password_hash", passwordHash).Error
 }
 
-// func (r *userRepoImpl) UpdateLastIP(ctx context.Context, userID string, ip string) error {
-// 	return r.writeDB.WithContext(ctx).Model(&User{}).Where("id = ?", userID).Update("last_ips", ip).Error
+// func (r *userRepoImpl) UpdateLastIP(ctx context.Context, id string, ip string) error {
+// 	return r.writeDB.WithContext(ctx).Model(&User{}).Where("id = ?", id).Update("last_ips", ip).Error
 // }
 
 func (r *userRepoImpl) Delete(ctx context.Context, id string) error {
@@ -104,11 +104,29 @@ func (r *userRepoImpl) List(ctx context.Context, pageSize int, pageToken string,
 	page := &Page{Accounts: make([]Row, len(users)), Scanned: len(users)}
 	for i := range users {
 		u := &users[i]
-		page.Accounts[i] = Row{
+		row := Row{
 			UID:         fmt.Sprintf("%d", u.ID),
-			Providers:   []Provider{},
 			CreatedAt:   &u.CreatedAt,
 		}
+		// Map the user's platform identity to a provider label.
+		if u.UserIdentity.Platform != "" {
+			switch u.UserIdentity.Platform {
+			case DevicePlatformGOOGLE:
+				row.Providers = []Provider{{ProviderID: "google", Label: "Google", PlatformUID: u.UserIdentity.PlatformUUID}}
+			case DevicePlatformAPPLE:
+				row.Providers = []Provider{{ProviderID: "apple", Label: "Apple", PlatformUID: u.UserIdentity.PlatformUUID}}
+			case DevicePlatformSTEAM:
+				row.Providers = []Provider{{ProviderID: "steam", Label: "Steam", PlatformUID: u.UserIdentity.PlatformUUID}}
+			case DevicePlatformPICO:
+				row.Providers = []Provider{{ProviderID: "pico", Label: "Pico", PlatformUID: u.UserIdentity.PlatformUUID}}
+			case DevicePlatformWORKER:
+				row.Providers = []Provider{{ProviderID: "worker", Label: "Worker", PlatformUID: u.UserIdentity.PlatformUUID}}
+			}
+		}
+		if row.Providers == nil {
+			row.Providers = []Provider{}
+		}
+		page.Accounts[i] = row
 	}
 	if len(page.Accounts) > 0 {
 		lastID := page.Accounts[len(page.Accounts)-1].UID
@@ -117,9 +135,9 @@ func (r *userRepoImpl) List(ctx context.Context, pageSize int, pageToken string,
 	return page, nil
 }
 
-func (r *userRepoImpl) UpdateRoles(ctx context.Context, id string, roles []string) error {
+func (r *userRepoImpl) UpdateRoles(ctx context.Context, uid string, roles []string) error {
 	var usr User
-	if err := r.writeDB.WithContext(ctx).Model(&User{}).Where("id = ?", id).First(&usr).Error; err != nil {
+	if err := r.writeDB.WithContext(ctx).Model(&User{}).Where("id = ?", uid).First(&usr).Error; err != nil {
 		return err
 	}
 	userRoles := make(UserRoles, len(roles))
