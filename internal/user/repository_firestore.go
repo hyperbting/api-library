@@ -3,11 +3,13 @@ package user
 import (
 	"context"
 	"errors"
-	"google.golang.org/grpc/codes"
-	"google.golang.org/grpc/status"
+	"strings"
 	"time"
 
 	"cloud.google.com/go/firestore"
+	"google.golang.org/api/iterator"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"gorm.io/gorm"
 )
 
@@ -19,13 +21,14 @@ const UsersCollection = "users"
 // FirestoreUserRepository stores email players in Firestore, for the Cloud Run service that has no SQL database.
 // Only the lookups the email login and register flows use are supported; lookups by numeric ID are not.
 type FirestoreUserRepository struct {
-	col *firestore.CollectionRef
+	client *firestore.Client
+	col    *firestore.CollectionRef
 }
 
 // NewFirestoreRepository stores email players in Firestore, for the Cloud Run service that has no SQL database.
 // Only the lookups the email login and register flows use are supported; lookups by numeric ID are not.
 func NewFirestoreRepository(client *firestore.Client) UserRepository {
-	return &FirestoreUserRepository{col: client.Collection(UsersCollection)}
+	return &FirestoreUserRepository{client: client, col: client.Collection(UsersCollection)}
 }
 
 // Field names. The roles field is shared with the quest admin check (auth.FirestoreAdminChecker).
@@ -48,10 +51,12 @@ type Page struct {
 	NextPageToken string `json:"nextPageToken,omitempty"`
 }
 
-// Row represents a linked user account.
+// Row is one user in the admin list. Providers holds the linked identities: the email or platform account stored
+// in Firestore, plus (added by the admin handler) the Play Games / Game Center / Apple / Google links in Firebase Auth.
 type Row struct {
 	UID         string     `json:"uid"`
 	Providers   []Provider `json:"providers"`
+	Roles       []string   `json:"roles"`
 	CreatedAt   *time.Time `json:"createdAt,omitempty"`
 	LastSignIn  *time.Time `json:"lastSignIn,omitempty"`
 	LastRefresh *time.Time `json:"lastRefresh,omitempty"`
@@ -65,11 +70,38 @@ type Provider struct {
 	DisplayName string `json:"displayName,omitempty"`
 }
 
-// defaultPageSize and maxPageSize are constants for pagination limits.
+// Page sizes of the admin list. One page costs a ListDocuments call, a batch get and the Auth lookups.
 const (
-	defaultPageSize = 500
-	maxPageSize     = 1000
+	defaultPageSize = 100
+	maxPageSize     = 300
 )
+
+func clampPageSize(n int) int {
+	if n <= 0 {
+		return defaultPageSize
+	}
+	return min(n, maxPageSize)
+}
+
+// platformLabels names the platforms a users document can be linked to.
+var platformLabels = map[DevicePlatform]string{
+	DevicePlatformEMAIL:  "Email",
+	DevicePlatformWeb:    "Web",
+	DevicePlatformGOOGLE: "Google",
+	DevicePlatformAPPLE:  "Apple",
+	DevicePlatformOCULUS: "Oculus",
+	DevicePlatformSTEAM:  "Steam",
+	DevicePlatformPICO:   "Pico",
+	DevicePlatformWORKER: "Worker",
+}
+
+func platformProvider(platform DevicePlatform, platformUID string) (Provider, bool) {
+	label, ok := platformLabels[platform]
+	if !ok {
+		return Provider{}, false
+	}
+	return Provider{ProviderID: string(platform), Label: label, PlatformUID: platformUID}, true
+}
 
 // docID generates a document ID for a user based on platform and platform UUID.
 func docID(platform DevicePlatform, platformUUID string) string {
@@ -134,109 +166,106 @@ func (r *FirestoreUserRepository) Delete(ctx context.Context, id string) error {
 	return err
 }
 
-// List returns a paginated page of users. pageToken is the document ID to start after.
-// When searchUID is non-empty, only the matching user document is returned (client‑side filter,
-// since Firestore cannot query by document ID directly in a collection query).
+// List returns one page of the users collection in document-ID order, for the admin panel. It includes the players
+// whose users/{uid} document does not exist (their data lives only in sub-collections such as private/save): a
+// collection query skips those, so the page comes from ListDocuments with missing documents shown. pageToken is
+// the previous page's NextPageToken. A non-empty searchUID returns only that player, when it has a document or
+// sub-collections.
 func (r *FirestoreUserRepository) List(ctx context.Context, pageSize int, pageToken string, searchUID string) (*Page, error) {
 	if searchUID != "" {
-		// Direct lookup by document ID.
-		snap, err := r.col.Doc(searchUID).Get(ctx)
-		if status.Code(err) == codes.NotFound {
-			return &Page{Accounts: []Row{}, Scanned: 0, NextPageToken: ""}, nil
-		}
+		row, found, err := r.lookup(ctx, searchUID)
 		if err != nil {
 			return nil, err
 		}
-		data := snap.Data()
-		createdAt := extractTime(data, fCreatedAt)
-		row := Row{UID: searchUID, CreatedAt: createdAt}
-		if user := fromDoc(data); user != nil && user.UserIdentity.Platform != "" {
-			switch user.UserIdentity.Platform {
-			case DevicePlatformGOOGLE:
-				row.Providers = []Provider{{ProviderID: "google", Label: "Google", PlatformUID: user.UserIdentity.PlatformUUID}}
-			case DevicePlatformAPPLE:
-				row.Providers = []Provider{{ProviderID: "apple", Label: "Apple", PlatformUID: user.UserIdentity.PlatformUUID}}
-			case DevicePlatformSTEAM:
-				row.Providers = []Provider{{ProviderID: "steam", Label: "Steam", PlatformUID: user.UserIdentity.PlatformUUID}}
-			case DevicePlatformPICO:
-				row.Providers = []Provider{{ProviderID: "pico", Label: "Pico", PlatformUID: user.UserIdentity.PlatformUUID}}
-			case DevicePlatformWORKER:
-				row.Providers = []Provider{{ProviderID: "worker", Label: "Worker", PlatformUID: user.UserIdentity.PlatformUUID}}
-			}
+		page := &Page{Accounts: []Row{}}
+		if found {
+			page.Accounts = append(page.Accounts, row)
+			page.Scanned = 1
 		}
-		return &Page{
-			Accounts: []Row{row},
-			Scanned:  1,
-		}, nil
+		return page, nil
 	}
-	if pageSize <= 0 {
-		pageSize = defaultPageSize
+	var refs []*firestore.DocumentRef
+	next, err := iterator.NewPager(r.col.DocumentRefs(ctx), clampPageSize(pageSize), pageToken).NextPage(&refs)
+	if err != nil {
+		return nil, err
 	}
-	if pageSize > maxPageSize {
-		pageSize = maxPageSize
+	page := &Page{Accounts: make([]Row, 0, len(refs)), Scanned: len(refs), NextPageToken: next}
+	if len(refs) == 0 {
+		return page, nil
 	}
-	q := r.col.OrderBy(fCreatedAt, firestore.Desc).Limit(pageSize)
-	if pageToken != "" {
-		prevDoc, err := r.col.Doc(pageToken).Get(ctx)
-		if status.Code(err) == codes.NotFound {
-			return nil, gorm.ErrRecordNotFound
+	snaps, err := r.client.GetAll(ctx, refs) // same order as refs; a missing document comes back with Exists() false
+	if err != nil {
+		return nil, err
+	}
+	for i, snap := range snaps {
+		var data map[string]any
+		if snap != nil && snap.Exists() {
+			data = snap.Data()
 		}
-		if err != nil {
-			return nil, err
-		}
-		q = q.StartAfter(prevDoc)
+		page.Accounts = append(page.Accounts, rowFromDoc(refs[i].ID, data))
 	}
-	var docs []*firestore.DocumentSnapshot
-	docIter := q.Documents(ctx)
-	for {
-		doc, err := docIter.Next()
-		if err != nil {
-			break
-		}
-		if doc == nil {
-			break
-		}
-		docs = append(docs, doc)
-	}
-	if len(docs) == 0 {
-		return &Page{Accounts: []Row{}, Scanned: 0, NextPageToken: ""}, nil
-	}
-	accounts := []Row{}
-	for _, d := range docs {
-		data := d.Data()
-		createdAt := extractTime(data, fCreatedAt)
-		row := Row{
-			UID:         d.Ref.ID,
-			CreatedAt:   createdAt,
-		}
-		if user := fromDoc(data); user != nil && user.UserIdentity.Platform != "" {
-			switch user.UserIdentity.Platform {
-			case DevicePlatformGOOGLE:
-				row.Providers = []Provider{{ProviderID: "google", Label: "Google", PlatformUID: user.UserIdentity.PlatformUUID}}
-			case DevicePlatformAPPLE:
-				row.Providers = []Provider{{ProviderID: "apple", Label: "Apple", PlatformUID: user.UserIdentity.PlatformUUID}}
-			case DevicePlatformSTEAM:
-				row.Providers = []Provider{{ProviderID: "steam", Label: "Steam", PlatformUID: user.UserIdentity.PlatformUUID}}
-			case DevicePlatformPICO:
-				row.Providers = []Provider{{ProviderID: "pico", Label: "Pico", PlatformUID: user.UserIdentity.PlatformUUID}}
-			case DevicePlatformWORKER:
-				row.Providers = []Provider{{ProviderID: "worker", Label: "Worker", PlatformUID: user.UserIdentity.PlatformUUID}}
-			}
-		}
-		accounts = append(accounts, row)
-	}
-	nextPageToken := docs[len(docs)-1].Ref.ID
-	return &Page{
-		Accounts:      accounts,
-		Scanned:       len(accounts),
-		NextPageToken: nextPageToken,
-	}, nil
+	return page, nil
 }
 
-// UpdateRoles updates the UserRoles field for a user document by UID.
+// UpdateRoles replaces UserRoles on users/{uid}. A player with sub-collections but no document gets the document
+// (with only UserRoles), the same as granting admin by hand in the console. An unknown uid is gorm.ErrRecordNotFound.
 func (r *FirestoreUserRepository) UpdateRoles(ctx context.Context, uid string, roles []string) error {
-	_, err := r.col.Doc(uid).Update(ctx, []firestore.Update{{Path: fRoles, Value: roles}})
+	if _, found, err := r.lookup(ctx, uid); err != nil {
+		return err
+	} else if !found {
+		return gorm.ErrRecordNotFound
+	}
+	if roles == nil {
+		roles = []string{}
+	}
+	_, err := r.col.Doc(uid).Set(ctx, map[string]any{fRoles: roles}, firestore.MergeAll)
 	return err
+}
+
+// lookup reads one player: found when users/{id} exists or has sub-collections.
+func (r *FirestoreUserRepository) lookup(ctx context.Context, id string) (Row, bool, error) {
+	if !validDocID(id) {
+		return Row{}, false, nil
+	}
+	ref := r.col.Doc(id)
+	snap, err := ref.Get(ctx)
+	if err == nil {
+		return rowFromDoc(id, snap.Data()), true, nil
+	}
+	if status.Code(err) != codes.NotFound {
+		return Row{}, false, err
+	}
+	if _, err := ref.Collections(ctx).Next(); err == iterator.Done {
+		return Row{}, false, nil
+	} else if err != nil {
+		return Row{}, false, err
+	}
+	return rowFromDoc(id, nil), true, nil
+}
+
+// validDocID rejects IDs that CollectionRef.Doc cannot address (it returns nil for an ID with a slash).
+func validDocID(id string) bool {
+	return id != "" && id != "." && id != ".." && len(id) <= 1500 && !strings.Contains(id, "/")
+}
+
+// rowFromDoc builds a list row from a users document; data is nil when the document does not exist.
+func rowFromDoc(id string, data map[string]any) Row {
+	row := Row{UID: id, Providers: []Provider{}, Roles: []string{}}
+	if data == nil {
+		return row
+	}
+	u := fromDoc(data)
+	platformUID := u.PlatformUUID
+	if u.Email != nil {
+		platformUID = *u.Email
+	}
+	if p, ok := platformProvider(u.Platform, platformUID); ok {
+		p.DisplayName = u.Name
+		row.Providers = append(row.Providers, p)
+	}
+	row.Roles = u.Roles.Strings()
+	row.CreatedAt = extractTime(data, fCreatedAt)
+	return row
 }
 
 func extractTime(data map[string]any, key string) *time.Time {

@@ -97,22 +97,7 @@ func toRow(u *auth.ExportedUserRecord) (Row, bool) {
 	if u == nil || u.UserRecord == nil {
 		return Row{}, false
 	}
-	row := Row{UID: u.UID, Providers: []Provider{}}
-	for _, info := range u.ProviderUserInfo {
-		if info == nil {
-			continue
-		}
-		label, ok := platformProviders[info.ProviderID]
-		if !ok {
-			continue
-		}
-		row.Providers = append(row.Providers, Provider{
-			ProviderID:  info.ProviderID,
-			Label:       label,
-			PlatformUID: info.UID,
-			DisplayName: strings.TrimSpace(info.DisplayName),
-		})
-	}
+	row := Row{UID: u.UID, Providers: platformLinks(u.ProviderUserInfo)}
 	if len(row.Providers) == 0 {
 		return Row{}, false
 	}
@@ -122,6 +107,27 @@ func toRow(u *auth.ExportedUserRecord) (Row, bool) {
 		row.LastRefresh = millis(m.LastRefreshTimestamp)
 	}
 	return row, true
+}
+
+// platformLinks keeps the platform providers of a Firebase account (not "password", the admin panel sign-in).
+func platformLinks(infos []*auth.UserInfo) []Provider {
+	links := []Provider{}
+	for _, info := range infos {
+		if info == nil {
+			continue
+		}
+		label, ok := platformProviders[info.ProviderID]
+		if !ok {
+			continue
+		}
+		links = append(links, Provider{
+			ProviderID:  info.ProviderID,
+			Label:       label,
+			PlatformUID: info.UID,
+			DisplayName: strings.TrimSpace(info.DisplayName),
+		})
+	}
+	return links
 }
 
 func millis(ms int64) *time.Time {

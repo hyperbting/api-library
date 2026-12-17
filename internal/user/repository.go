@@ -85,12 +85,7 @@ func (r *userRepoImpl) Delete(ctx context.Context, id string) error {
 }
 
 func (r *userRepoImpl) List(ctx context.Context, pageSize int, pageToken string, searchUID string) (*Page, error) {
-	if pageSize <= 0 {
-		pageSize = defaultPageSize
-	}
-	if pageSize > maxPageSize {
-		pageSize = maxPageSize
-	}
+	pageSize = clampPageSize(pageSize)
 	query := r.readOnlyDB.WithContext(ctx).Model(&User{})
 	if searchUID != "" {
 		query = query.Where("id = ?", searchUID)
@@ -104,33 +99,14 @@ func (r *userRepoImpl) List(ctx context.Context, pageSize int, pageToken string,
 	page := &Page{Accounts: make([]Row, len(users)), Scanned: len(users)}
 	for i := range users {
 		u := &users[i]
-		row := Row{
-			UID:         fmt.Sprintf("%d", u.ID),
-			CreatedAt:   &u.CreatedAt,
-		}
-		// Map the user's platform identity to a provider label.
-		if u.UserIdentity.Platform != "" {
-			switch u.UserIdentity.Platform {
-			case DevicePlatformGOOGLE:
-				row.Providers = []Provider{{ProviderID: "google", Label: "Google", PlatformUID: u.UserIdentity.PlatformUUID}}
-			case DevicePlatformAPPLE:
-				row.Providers = []Provider{{ProviderID: "apple", Label: "Apple", PlatformUID: u.UserIdentity.PlatformUUID}}
-			case DevicePlatformSTEAM:
-				row.Providers = []Provider{{ProviderID: "steam", Label: "Steam", PlatformUID: u.UserIdentity.PlatformUUID}}
-			case DevicePlatformPICO:
-				row.Providers = []Provider{{ProviderID: "pico", Label: "Pico", PlatformUID: u.UserIdentity.PlatformUUID}}
-			case DevicePlatformWORKER:
-				row.Providers = []Provider{{ProviderID: "worker", Label: "Worker", PlatformUID: u.UserIdentity.PlatformUUID}}
-			}
-		}
-		if row.Providers == nil {
-			row.Providers = []Provider{}
+		row := Row{UID: fmt.Sprintf("%d", u.ID), CreatedAt: &u.CreatedAt, Providers: []Provider{}, Roles: u.Roles.Strings()}
+		if p, ok := platformProvider(u.Platform, u.PlatformUUID); ok {
+			row.Providers = append(row.Providers, p)
 		}
 		page.Accounts[i] = row
 	}
-	if len(page.Accounts) > 0 {
-		lastID := page.Accounts[len(page.Accounts)-1].UID
-		page.NextPageToken = lastID
+	if len(users) == pageSize { // a short page is the last one
+		page.NextPageToken = page.Accounts[len(page.Accounts)-1].UID
 	}
 	return page, nil
 }

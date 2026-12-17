@@ -13,10 +13,7 @@ import (
 	"api-library/internal/news"
 	"api-library/internal/pet"
 	"api-library/internal/quest"
-	"api-library/internal/user"
 	"fmt"
-	"log"
-	"strconv"
 
 	"github.com/gofiber/fiber/v3"
 )
@@ -111,7 +108,7 @@ func setupAdminRoutes(router fiber.Router, cfg *config.AppConfig, container *app
 	mountAdminNewsRoutes(admin, container.NewsHdl)
 	mountAdminGemRoutes(admin, container.GemHdl, container.IapHdl)
 	mountAdminAccountRoutes(admin, container.AccountHdl)
-	mountAdminUsersRoutes(admin, container.UserFirestore)
+	mountAdminUsersRoutes(admin, container.UsersHdl)
 	mountAdminBondRoutes(admin, container.BondHdl)
 	mountAdminPetRoutes(admin, container.PetAdmin)
 }
@@ -127,40 +124,14 @@ func mountAdminPetRoutes(admin fiber.Router, h *pet.AdminHandler) {
 	admin.Post("/pets/change", userLimiter(30), h.AdminChange)
 }
 
-
-// mountAdminUsersRoutes: the panel's Users page. List users and modify admin privileges.
-func mountAdminUsersRoutes(admin fiber.Router, firestoreRepo user.UserRepository) {
-	if firestoreRepo == nil {
+// mountAdminUsersRoutes: the panel's Users page. List every users document (registered=true: only the players
+// linked to an email or platform account) and replace a user's roles.
+func mountAdminUsersRoutes(admin fiber.Router, h *account.UsersHandler) {
+	if h == nil {
 		return
 	}
-	admin.Get("/users", userLimiter(30), func(c fiber.Ctx) error {
-		pageToken := c.Query("pageToken")
-		pageSize := 500
-		if v := c.Query("pageSize"); v != "" {
-			pageSize, _ = strconv.Atoi(v)
-		}
-		searchUID := c.Query("search")
-		page, err := firestoreRepo.List(c.Context(), pageSize, pageToken, searchUID)
-		if err != nil {
-			log.Printf("[admin] users list: %v", err)
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to list users"})
-		}
-		return c.JSON(page)
-	})
-	admin.Put("/users/:uid", userLimiter(30), func(c fiber.Ctx) error {
-		uid := c.Params(":uid")
-		var req struct {
-			Roles []string `json:"roles"`
-		}
-		if err := c.Bind().JSON(&req); err != nil {
-			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid request"})
-		}
-		if err := firestoreRepo.UpdateRoles(c.Context(), uid, req.Roles); err != nil {
-			log.Printf("[admin] user roles update: %v", err)
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to update roles"})
-		}
-		return c.JSON(fiber.Map{"uid": uid, "roles": req.Roles})
-	})
+	admin.Get("/users", userLimiter(30), h.AdminList)
+	admin.Put("/users/:uid", userLimiter(30), h.AdminSetRoles)
 }
 
 // mountAdminBondRoutes: read and repair a player's hearts (the bond record) by uid. The router must already demand the

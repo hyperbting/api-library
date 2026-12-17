@@ -38,3 +38,38 @@ func TestDocIDMatchesAccessTokenIdentity(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestRowFromDoc(t *testing.T) {
+	u, err := NewEmailPasswordUser("player@example.com", "password123")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u.Name = "Tortoise"
+	doc := toDoc(u)
+	doc[fRoles] = []any{"player", "admin"} // Firestore returns arrays as []any
+	row := rowFromDoc("e|player@example.com", doc)
+	if row.UID != "e|player@example.com" || len(row.Providers) != 1 || row.CreatedAt == nil {
+		t.Fatalf("email row: %+v", row)
+	}
+	p := row.Providers[0]
+	if p.ProviderID != "email" || p.Label != "Email" || p.PlatformUID != "player@example.com" || p.DisplayName != "Tortoise" {
+		t.Fatalf("email provider: %+v", p)
+	}
+	if len(row.Roles) != 2 || row.Roles[1] != "admin" {
+		t.Fatalf("roles: %v", row.Roles)
+	}
+
+	// A player whose users/{uid} document does not exist (only sub-collections): listed, nothing linked.
+	missing := rowFromDoc("AbC123", nil)
+	if missing.UID != "AbC123" || missing.Providers == nil || len(missing.Providers) != 0 || missing.Roles == nil || missing.CreatedAt != nil {
+		t.Fatalf("missing row: %+v", missing)
+	}
+}
+
+func TestValidDocID(t *testing.T) {
+	for id, want := range map[string]bool{"AbC123": true, "e|a@b.c": true, "": false, "a/b": false, ".": false, "..": false} {
+		if got := validDocID(id); got != want {
+			t.Errorf("validDocID(%q) = %v", id, got)
+		}
+	}
+}
