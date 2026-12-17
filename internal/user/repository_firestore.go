@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 
@@ -166,26 +167,39 @@ func (r *FirestoreUserRepository) Delete(ctx context.Context, id string) error {
 	return err
 }
 
+// ListQuery selects one page of the admin list. Search is an exact document id. Role keeps only the users that
+// have that role; PageToken is the previous page's NextPageToken (a token from a list without Role does not carry
+// over to one with Role, and back).
+type ListQuery struct {
+	PageSize  int
+	PageToken string
+	Search    string
+	Role      string
+}
+
 // List returns one page of the users collection in document-ID order, for the admin panel. It includes the players
 // whose users/{uid} document does not exist (their data lives only in sub-collections such as private/save): a
-// collection query skips those, so the page comes from ListDocuments with missing documents shown. pageToken is
-// the previous page's NextPageToken. A non-empty searchUID returns only that player, when it has a document or
-// sub-collections.
-func (r *FirestoreUserRepository) List(ctx context.Context, pageSize int, pageToken string, searchUID string) (*Page, error) {
+// collection query skips those, so the page comes from ListDocuments with missing documents shown. With a Role, the
+// page comes from a query on UserRoles instead: only a users document can hold roles, so nothing is skipped.
+func (r *FirestoreUserRepository) List(ctx context.Context, q ListQuery) (*Page, error) {
+	pageSize, pageToken, searchUID := clampPageSize(q.PageSize), q.PageToken, q.Search
 	if searchUID != "" {
 		row, found, err := r.lookup(ctx, searchUID)
 		if err != nil {
 			return nil, err
 		}
 		page := &Page{Accounts: []Row{}}
-		if found {
+		if found && (q.Role == "" || slices.Contains(row.Roles, q.Role)) {
 			page.Accounts = append(page.Accounts, row)
 			page.Scanned = 1
 		}
 		return page, nil
 	}
+	if q.Role != "" {
+		return r.listByRole(ctx, q.Role, pageSize, pageToken)
+	}
 	var refs []*firestore.DocumentRef
-	next, err := iterator.NewPager(r.col.DocumentRefs(ctx), clampPageSize(pageSize), pageToken).NextPage(&refs)
+	next, err := iterator.NewPager(r.col.DocumentRefs(ctx), pageSize, pageToken).NextPage(&refs)
 	if err != nil {
 		return nil, err
 	}
@@ -203,6 +217,27 @@ func (r *FirestoreUserRepository) List(ctx context.Context, pageSize int, pageTo
 			data = snap.Data()
 		}
 		page.Accounts = append(page.Accounts, rowFromDoc(refs[i].ID, data))
+	}
+	return page, nil
+}
+
+// listByRole pages through the users documents whose UserRoles contains role, by document id. The page token is
+// the last document id of the previous page.
+func (r *FirestoreUserRepository) listByRole(ctx context.Context, role string, pageSize int, pageToken string) (*Page, error) {
+	q := r.col.Where(fRoles, "array-contains", role).OrderBy(firestore.DocumentID, firestore.Asc).Limit(pageSize)
+	if pageToken != "" {
+		q = q.StartAfter(pageToken)
+	}
+	snaps, err := q.Documents(ctx).GetAll()
+	if err != nil {
+		return nil, err
+	}
+	page := &Page{Accounts: make([]Row, 0, len(snaps)), Scanned: len(snaps)}
+	for _, snap := range snaps {
+		page.Accounts = append(page.Accounts, rowFromDoc(snap.Ref.ID, snap.Data()))
+	}
+	if len(snaps) == pageSize { // a short page is the last one
+		page.NextPageToken = snaps[len(snaps)-1].Ref.ID
 	}
 	return page, nil
 }

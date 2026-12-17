@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import Button from 'primevue/button'
 import Card from 'primevue/card'
 import InputText from 'primevue/inputtext'
@@ -28,12 +28,43 @@ const error = ref('')
 const search = ref('')
 const pageSize = 100
 const registeredOnly = ref(false)
+const roleFilter = ref('')
 const savingRoles = ref<string | null>(null)
 const roleError = ref<string | null>(null)
 
+// Sorting is on the rows loaded so far: the server scans in uid order, and the dates come from Firebase Auth,
+// so it cannot sort the whole list. "Load all" brings in every page first.
+type SortKey = '' | 'createdAt' | 'lastSignIn'
+const sortKey = ref<SortKey>('')
+const sortDesc = ref(true)
+const sortedRows = computed(() => {
+  const key = sortKey.value
+  if (!key) return rows.value
+  const time = (r: Row) => (r[key] ? new Date(r[key] as string).getTime() : NaN)
+  return [...rows.value].sort((a, b) => {
+    const ta = time(a), tb = time(b)
+    if (Number.isNaN(ta) || Number.isNaN(tb)) return Number.isNaN(ta) ? (Number.isNaN(tb) ? 0 : 1) : -1 // no date: last
+    return sortDesc.value ? tb - ta : ta - tb
+  })
+})
+function sortBy(key: Exclude<SortKey, ''>) {
+  if (sortKey.value !== key) {
+    sortKey.value = key
+    sortDesc.value = true
+  } else if (sortDesc.value) {
+    sortDesc.value = false
+  } else {
+    sortKey.value = '' // third click: back to uid order
+  }
+}
+function sortMark(key: Exclude<SortKey, ''>): string {
+  return sortKey.value === key ? (sortDesc.value ? ' ▼' : ' ▲') : ''
+}
+
 // One endpoint for both views: GET /admin/users scans the Firestore users collection a page at a time;
-// registered=true keeps the players linked to an email or Play Games / Game Center / Apple / Google account.
-async function load(more = false) {
+// registered=true keeps the players linked to an email or Play Games / Game Center / Apple / Google account,
+// role= keeps the users with that role.
+async function load(more = false): Promise<boolean> {
   loading.value = true
   error.value = ''
   try {
@@ -41,6 +72,7 @@ async function load(more = false) {
     if (more && nextToken.value) params.set('pageToken', nextToken.value)
     if (search.value.trim()) params.set('search', search.value.trim())
     if (registeredOnly.value) params.set('registered', 'true')
+    if (roleFilter.value) params.set('role', roleFilter.value)
     const res = await session.api(`/admin/users?${params.toString()}`)
     const body = (await res.json()) as Page & { error?: string }
     if (!res.ok) throw new Error(body.error ?? `The server answered ${res.status}.`)
@@ -48,10 +80,22 @@ async function load(more = false) {
     scanned.value = (more ? scanned.value : 0) + body.scanned
     nextToken.value = body.nextPageToken ?? ''
     loaded.value = true
+    return true
   } catch (e) {
     error.value = e instanceof Error ? e.message : 'Could not reach the server.'
+    return false
   } finally {
     loading.value = false
+  }
+}
+
+const loadingAll = ref(false)
+async function loadAll() {
+  loadingAll.value = true
+  try {
+    while (nextToken.value && (await load(true))) { /* next page */ }
+  } finally {
+    loadingAll.value = false
   }
 }
 
@@ -98,7 +142,7 @@ function toggleRole(row: Row, role: string) {
 
 const AVAILABLE_ROLES = ['admin', 'developer', 'moderator', 'worker', 'player', 'guest']
 
-watch(registeredOnly, () => load())
+watch([registeredOnly, roleFilter], () => load())
 onMounted(() => load())
 </script>
 
@@ -120,6 +164,13 @@ onMounted(() => load())
           <Button type="submit" label="Search" icon="pi pi-search" size="small" :loading="loading" />
           <Button v-if="search" type="button" label="Clear" severity="secondary" size="small" :disabled="loading" @click="clearSearch" />
           <label class="filter-label"><input v-model="registeredOnly" type="checkbox" :disabled="loading" /> Registered players only</label>
+          <label class="filter-label">
+            Role
+            <select v-model="roleFilter" :disabled="loading">
+              <option value="">any</option>
+              <option v-for="role in AVAILABLE_ROLES" :key="role" :value="role">{{ role }}</option>
+            </select>
+          </label>
           <Button type="button" label="Refresh" icon="pi pi-refresh" severity="secondary" size="small" :loading="loading" @click="load()" />
         </form>
         <p v-if="loaded" class="sub">
@@ -134,13 +185,13 @@ onMounted(() => load())
                 <th>Player (uid)</th>
                 <th>Linked to</th>
                 <th>Name</th>
-                <th>Created</th>
-                <th>Last sign-in</th>
+                <th><button type="button" class="sort" @click="sortBy('createdAt')">Created{{ sortMark('createdAt') }}</button></th>
+                <th><button type="button" class="sort" @click="sortBy('lastSignIn')">Last sign-in{{ sortMark('lastSignIn') }}</button></th>
                 <th>Roles</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="r in rows" :key="r.uid">
+              <tr v-for="r in sortedRows" :key="r.uid">
                 <td class="uid">
                   {{ r.uid }}
                   <Button icon="pi pi-copy" size="small" text severity="secondary" aria-label="Copy uid" @click="copy(r.uid)" />
@@ -171,8 +222,10 @@ onMounted(() => load())
         </div>
 
         <div v-if="nextToken" class="more">
-          <Button label="Load more" icon="pi pi-angle-down" severity="secondary" :loading="loading" @click="load(true)" />
+          <Button label="Load more" icon="pi pi-angle-down" severity="secondary" :loading="loading && !loadingAll" :disabled="loadingAll" @click="load(true)" />
+          <Button label="Load all" icon="pi pi-angle-double-down" severity="secondary" :loading="loadingAll" :disabled="loading && !loadingAll" @click="loadAll" />
         </div>
+        <p v-if="sortKey && nextToken" class="sub center">Sorted among the rows loaded so far: load all to sort everyone.</p>
       </template>
       <template #footer>
         <router-link :to="{ name: 'home' }">Back</router-link>
@@ -182,17 +235,21 @@ onMounted(() => load())
 </template>
 
 <style scoped>
-.wrap { max-width: 1100px; margin: 0 auto; padding: 16px; }
+.wrap { max-width: 1440px; margin: 0 auto; padding: 16px; }
 .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 12px 0; }
 .filter-label { display: inline-flex; gap: 4px; align-items: center; }
 .empty { opacity: 0.7; }
 .scroll { overflow-x: auto; }
 .rows { width: 100%; border-collapse: collapse; }
 .rows th, .rows td { text-align: left; padding: 8px; border-bottom: 1px solid var(--p-content-border-color, #ddd); vertical-align: top; }
-.uid { font-family: ui-monospace, monospace; font-size: 0.85rem; word-break: break-all; }
+/* A Firebase uid is 28 characters: keep it on one line, copy button beside it; long e|email ids still fit. */
+.uid { font-family: ui-monospace, monospace; font-size: 0.85rem; white-space: nowrap; min-width: 24rem; }
+.sort { background: none; border: 0; padding: 0; font: inherit; font-weight: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.sort:hover { text-decoration: underline; }
+.center { text-align: center; }
 .sub { font-size: 0.85rem; opacity: 0.75; }
 .gap { margin-right: 4px; }
 .roles-cell { display: flex; flex-wrap: wrap; gap: 4px; }
 .role-tag { cursor: pointer; transition: opacity 0.1s; }
-.more { display: flex; justify-content: center; margin-top: 12px; }
+.more { display: flex; justify-content: center; gap: 8px; margin-top: 12px; }
 </style>

@@ -17,7 +17,7 @@ import (
 
 // UserLister is the Firestore users collection (user.FirestoreUserRepository in production).
 type UserLister interface {
-	List(ctx context.Context, pageSize int, pageToken string, searchUID string) (*user.Page, error)
+	List(ctx context.Context, q user.ListQuery) (*user.Page, error)
 	UpdateRoles(ctx context.Context, uid string, roles []string) error
 }
 
@@ -52,11 +52,11 @@ type Users struct {
 
 func NewUsers(list UserLister, lookup AuthLookup) *Users { return &Users{list: list, auth: lookup} }
 
-// Page returns one page of the users collection. registeredOnly keeps the players linked to an email account
+// Page returns one page of the users collection (q.Role: only the users with that role). registeredOnly keeps the players linked to an email account
 // (stored in Firestore) or to Play Games / Game Center / Apple / Google (in Firebase Auth); guests are left out, so
 // a page can hold few or no rows and still have a next one. Scanned always counts the whole page.
-func (s *Users) Page(ctx context.Context, pageSize int, pageToken, search string, registeredOnly bool) (*user.Page, error) {
-	page, err := s.list.List(ctx, pageSize, pageToken, search)
+func (s *Users) Page(ctx context.Context, q user.ListQuery, registeredOnly bool) (*user.Page, error) {
+	page, err := s.list.List(ctx, q)
 	if err != nil {
 		return nil, err
 	}
@@ -129,13 +129,18 @@ func NewUsersHandler(srv *Users) *UsersHandler {
 	}}
 }
 
-// AdminList answers GET /admin/users?pageSize=&pageToken=&search=&registered=true.
+// AdminList answers GET /admin/users?pageSize=&pageToken=&search=&role=&registered=true.
 func (h *UsersHandler) AdminList(c fiber.Ctx) error {
-	page, err := h.srv.Page(c.Context(),
-		fiber.Query[int](c, "pageSize", 0),
-		c.Query("pageToken"),
-		strings.TrimSpace(c.Query("search")),
-		fiber.Query[bool](c, "registered", false))
+	q := user.ListQuery{
+		PageSize:  fiber.Query[int](c, "pageSize", 0),
+		PageToken: c.Query("pageToken"),
+		Search:    strings.TrimSpace(c.Query("search")),
+		Role:      c.Query("role"),
+	}
+	if q.Role != "" && !slices.Contains(knownRoles, user.UserRoleType(q.Role)) {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "unknown role: " + q.Role})
+	}
+	page, err := h.srv.Page(c.Context(), q, fiber.Query[bool](c, "registered", false))
 	if err != nil {
 		log.Printf("[admin] users list: %v", err)
 		return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": "failed to list users"})

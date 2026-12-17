@@ -3,6 +3,7 @@ package user
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"gorm.io/gorm"
 )
@@ -25,7 +26,7 @@ type UserRepository interface {
 	Delete(ctx context.Context, id string) error
 
 	// Admin list
-	List(ctx context.Context, pageSize int, pageToken string, searchUID string) (*Page, error)
+	List(ctx context.Context, q ListQuery) (*Page, error)
 
 	// Admin privileges
 	UpdateRoles(ctx context.Context, uid string, roles []string) error
@@ -84,8 +85,10 @@ func (r *userRepoImpl) Delete(ctx context.Context, id string) error {
 	return r.writeDB.WithContext(ctx).Delete(&User{}, "id = ?", id).Error
 }
 
-func (r *userRepoImpl) List(ctx context.Context, pageSize int, pageToken string, searchUID string) (*Page, error) {
-	pageSize = clampPageSize(pageSize)
+// List pages through users by id. With q.Role, rows without the role are dropped after the read (roles are a JSON
+// column), so a page can be short and still have a next one.
+func (r *userRepoImpl) List(ctx context.Context, q ListQuery) (*Page, error) {
+	pageSize, pageToken, searchUID := clampPageSize(q.PageSize), q.PageToken, q.Search
 	query := r.readOnlyDB.WithContext(ctx).Model(&User{})
 	if searchUID != "" {
 		query = query.Where("id = ?", searchUID)
@@ -105,8 +108,11 @@ func (r *userRepoImpl) List(ctx context.Context, pageSize int, pageToken string,
 		}
 		page.Accounts[i] = row
 	}
+	if q.Role != "" {
+		page.Accounts = slices.DeleteFunc(page.Accounts, func(r Row) bool { return !slices.Contains(r.Roles, q.Role) })
+	}
 	if len(users) == pageSize { // a short page is the last one
-		page.NextPageToken = page.Accounts[len(page.Accounts)-1].UID
+		page.NextPageToken = fmt.Sprintf("%d", users[len(users)-1].ID)
 	}
 	return page, nil
 }

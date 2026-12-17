@@ -18,13 +18,14 @@ import (
 type fakeLister struct {
 	page     *user.Page
 	gotToken string
+	gotRole  string
 	setUID   string
 	setRoles []string
 	setErr   error
 }
 
-func (f *fakeLister) List(_ context.Context, _ int, token, _ string) (*user.Page, error) {
-	f.gotToken = token
+func (f *fakeLister) List(_ context.Context, q user.ListQuery) (*user.Page, error) {
+	f.gotToken, f.gotRole = q.PageToken, q.Role
 	return f.page, nil
 }
 
@@ -83,7 +84,7 @@ func sampleLookup() *fakeLookup {
 
 func TestUsersPageListsEveryDocument(t *testing.T) {
 	lookup := sampleLookup()
-	page, err := NewUsers(&fakeLister{page: samplePage()}, lookup).Page(context.Background(), 0, "", "", false)
+	page, err := NewUsers(&fakeLister{page: samplePage()}, lookup).Page(context.Background(), user.ListQuery{}, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -105,7 +106,7 @@ func TestUsersPageListsEveryDocument(t *testing.T) {
 }
 
 func TestUsersPageRegisteredOnly(t *testing.T) {
-	page, err := NewUsers(&fakeLister{page: samplePage()}, sampleLookup()).Page(context.Background(), 0, "", "", true)
+	page, err := NewUsers(&fakeLister{page: samplePage()}, sampleLookup()).Page(context.Background(), user.ListQuery{}, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +125,7 @@ func TestUsersPageLooksUpAuthInBatches(t *testing.T) {
 		page.Accounts = append(page.Accounts, row(fmt.Sprintf("u%03d", i)))
 	}
 	lookup := &fakeLookup{}
-	if _, err := NewUsers(&fakeLister{page: page}, lookup).Page(context.Background(), 0, "", "", false); err != nil {
+	if _, err := NewUsers(&fakeLister{page: page}, lookup).Page(context.Background(), user.ListQuery{}, false); err != nil {
 		t.Fatal(err)
 	}
 	if len(lookup.calls) != 3 || len(lookup.calls[0]) != 100 || len(lookup.calls[2]) != 50 {
@@ -180,7 +181,7 @@ func TestAdminSetRoles(t *testing.T) {
 func TestAdminListPassesQuery(t *testing.T) {
 	lister := &fakeLister{page: samplePage()}
 	app := usersApp(NewUsersHandler(NewUsers(lister, sampleLookup())))
-	res, err := app.Test(httptest.NewRequest("GET", "/admin/users?pageToken=tok&registered=true", nil))
+	res, err := app.Test(httptest.NewRequest("GET", "/admin/users?pageToken=tok&role=admin&registered=true", nil))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,7 +189,14 @@ func TestAdminListPassesQuery(t *testing.T) {
 	if err := json.NewDecoder(res.Body).Decode(&page); err != nil {
 		t.Fatal(err)
 	}
-	if res.StatusCode != 200 || lister.gotToken != "tok" || len(page.Accounts) != 2 {
-		t.Fatalf("list: %d token=%q rows=%d", res.StatusCode, lister.gotToken, len(page.Accounts))
+	if res.StatusCode != 200 || lister.gotToken != "tok" || lister.gotRole != "admin" || len(page.Accounts) != 2 {
+		t.Fatalf("list: %d token=%q role=%q rows=%d", res.StatusCode, lister.gotToken, lister.gotRole, len(page.Accounts))
+	}
+	bad, err := app.Test(httptest.NewRequest("GET", "/admin/users?role=owner", nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if bad.StatusCode != 400 {
+		t.Fatalf("unknown role filter: %d", bad.StatusCode)
 	}
 }
