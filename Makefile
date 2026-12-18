@@ -17,6 +17,10 @@ check: check-build vet
 test: check
 	go test -v ./...
 
+# Rewrite docs/API.md from the registered routes (TestAPIDoc fails when the file is stale)
+api-doc:
+	go test ./internal/route -run TestAPIDoc -update-api-doc
+
 # Python launcher: `py -3` on Windows, python3 elsewhere. The logic is in deploy.py (cross-OS, standard library only).
 ifeq ($(OS),Windows_NT)
 PY := py -3

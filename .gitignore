@@ -28,3 +28,6 @@ admin/node_modules/
 
 # Local build output (air, go build)
 /tmp/
+
+# graphify knowledge graph output
+graphify-out/
