@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>API routes</title>
+<style>
+:root {
+  --bg: #fafaf9; --surface: #ffffff; --text: #1c1917; --muted: #57534e; --line: #e7e5e4; --accent: #0f766e;
+  --get: #1d4ed8; --post: #15803d; --put: #b45309; --del: #b91c1c;
+  --w-public: #57534e; --w-token: #0f766e; --w-admin: #9333ea;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0c0a09; --surface: #1c1917; --text: #f5f5f4; --muted: #a8a29e; --line: #292524; --accent: #2dd4bf;
+    --get: #93c5fd; --post: #86efac; --put: #fcd34d; --del: #fca5a5;
+    --w-public: #a8a29e; --w-token: #2dd4bf; --w-admin: #d8b4fe;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0c0a09; --surface: #1c1917; --text: #f5f5f4; --muted: #a8a29e; --line: #292524; --accent: #2dd4bf;
+  --get: #93c5fd; --post: #86efac; --put: #fcd34d; --del: #fca5a5;
+  --w-public: #a8a29e; --w-token: #2dd4bf; --w-admin: #d8b4fe;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1120px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { margin: 0 0 4px; font-size: 1.6rem; }
+.sub, .count { color: var(--muted); margin: 0 0 16px; }
+.count { margin: 12px 0 8px; font-size: 0.9rem; }
+a { color: var(--accent); }
+code { font: 0.9em ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; }
+.tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.tools input[type="search"] { flex: 1 1 240px; min-width: 0; }
+input[type="search"], select { font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.chk { display: flex; gap: 6px; align-items: center; color: var(--muted); }
+.wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table { width: 100%; border-collapse: collapse; min-width: 760px; }
+th, td { text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { position: sticky; top: 0; background: var(--surface); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+tbody tr:last-child td { border-bottom: 0; }
+tbody tr:hover { background: color-mix(in srgb, var(--accent) 7%, transparent); }
+tr[hidden] { display: none; }
+.path, .h { font: 0.85rem ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+.h { color: var(--muted); }
+.m { font: 600 0.75rem ui-monospace, SFMono-Regular, Menlo, monospace; }
+.m-get { color: var(--get); } .m-post { color: var(--post); } .m-put { color: var(--put); } .m-delete { color: var(--del); }
+.w { font-weight: 600; font-size: 0.85rem; }
+.w-public { color: var(--w-public); } .w-token { color: var(--w-token); } .w-admin { color: var(--w-admin); }
+.notes { color: var(--muted); font-size: 0.9rem; padding-left: 20px; margin-top: 20px; }
+</style>
+</head>
+<body>
+<main>
+<h1>API routes</h1>
+<p class="sub">Generated from the registered routes by <code>make api-doc</code>; do not edit by hand (a test fails when this file is stale). Same data as <a href="API.md">API.md</a>.</p>
+<div class="tools">
+<input id="q" type="search" placeholder="Search path, handler or method" aria-label="Search routes">
+<select id="area" aria-label="Area"><option value="">All areas</option><option value="admin">admin</option><option value="ads">ads</option><option value="auth">auth</option><option value="bond">bond</option><option value="gacha">gacha</option><option value="gems">gems</option><option value="iap">iap</option><option value="news">news</option><option value="pets">pets</option><option value="quests">quests</option><option value="redeem">redeem</option><option value="save">save</option><option value="service">service</option><option value="webhooks">webhooks</option></select>
+<select id="who" aria-label="Who can call"><option value="">Anyone</option><option value="public">public</option><option value="token">token</option><option value="admin">admin</option></select>
+<select id="svc" aria-label="Service"><option value="">Both services</option><option value="both">both</option><option value="admin service">admin service</option></select>
+<label class="chk"><input id="lim" type="checkbox"> Rate limited</label>
+</div>
+<p id="count" class="count" aria-live="polite"></p>
+<div class="wrap"><table>
+<thead><tr><th>Area</th><th>Method</th><th>Path</th><th>Who</th><th>Service</th><th>Limit</th><th>Handler</th></tr></thead>
+<tbody>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="1" data-text="get /api/&lt;version&gt;/admin/accounts account.handler.adminlist"><td>admin</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/admin/accounts</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td>yes</td><td class="h">account.Handler.AdminList</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="get /api/&lt;version&gt;/admin/bond bond.handler.adminget"><td>admin</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/admin/bond</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">bond.Handler.AdminGet</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="1" data-text="put /api/&lt;version&gt;/admin/bond bond.handler.adminset"><td>admin</td><td><span class="m m-put">PUT</span></td><td class="path">/api/&lt;version&gt;/admin/bond</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td>yes</td><td class="h">bond.Handler.AdminSet</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="get /api/&lt;version&gt;/admin/catalogs apiinfo.catalogshandler.get"><td>admin</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/admin/catalogs</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">apiinfo.CatalogsHandler.Get</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="1" data-text="post /api/&lt;version&gt;/admin/gems/gift gem.handler.admingift"><td>admin</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/admin/gems/gift</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td>yes</td><td class="h">gem.Handler.AdminGift</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="get /api/&lt;version&gt;/admin/gems/user gem.handler.adminuser"><td>admin</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/admin/gems/user</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">gem.Handler.AdminUser</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="get /api/&lt;version&gt;/admin/iap/orders iap.handler.adminorders"><td>admin</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/admin/iap/orders</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">iap.Handler.AdminOrders</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="get /api/&lt;version&gt;/admin/info apiinfo.handler.get"><td>admin</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/admin/info</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">apiinfo.Handler.Get</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="get /api/&lt;version&gt;/admin/me (inline handler)"><td>admin</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/admin/me</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">(inline handler)</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="get /api/&lt;version&gt;/admin/news news.handler.adminlist"><td>admin</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/admin/news</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">news.Handler.AdminList</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="post /api/&lt;version&gt;/admin/news news.handler.adminsave"><td>admin</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/admin/news</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">news.Handler.AdminSave</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="post /api/&lt;version&gt;/admin/news/delete news.handler.admindelete"><td>admin</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/admin/news/delete</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">news.Handler.AdminDelete</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="1" data-text="post /api/&lt;version&gt;/admin/pets/change pet.adminhandler.adminchange"><td>admin</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/admin/pets/change</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td>yes</td><td class="h">pet.AdminHandler.AdminChange</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="get /api/&lt;version&gt;/admin/pets/user pet.adminhandler.adminuser"><td>admin</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/admin/pets/user</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">pet.AdminHandler.AdminUser</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="get /api/&lt;version&gt;/admin/quests/catalog quest.handler.admincatalog"><td>admin</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/admin/quests/catalog</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">quest.Handler.AdminCatalog</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="get /api/&lt;version&gt;/admin/quests/progress quest.handler.adminget"><td>admin</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/admin/quests/progress</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">quest.Handler.AdminGet</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="put /api/&lt;version&gt;/admin/quests/progress quest.handler.adminset"><td>admin</td><td><span class="m m-put">PUT</span></td><td class="path">/api/&lt;version&gt;/admin/quests/progress</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">quest.Handler.AdminSet</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="post /api/&lt;version&gt;/admin/quests/progress/reset quest.handler.adminresetquest"><td>admin</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/admin/quests/progress/reset</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">quest.Handler.AdminResetQuest</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="0" data-text="post /api/&lt;version&gt;/admin/quests/reset quest.handler.adminresetuser"><td>admin</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/admin/quests/reset</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td></td><td class="h">quest.Handler.AdminResetUser</td></tr>
+<tr data-area="admin" data-who="public" data-svc="admin service" data-lim="1" data-text="post /api/&lt;version&gt;/admin/register (inline handler)"><td>admin</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/admin/register</td><td><span class="w w-public">public</span></td><td>admin service</td><td>yes</td><td class="h">(inline handler)</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="1" data-text="get /api/&lt;version&gt;/admin/users account.usershandler.adminlist"><td>admin</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/admin/users</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td>yes</td><td class="h">account.UsersHandler.AdminList</td></tr>
+<tr data-area="admin" data-who="admin" data-svc="admin service" data-lim="1" data-text="put /api/&lt;version&gt;/admin/users/:uid account.usershandler.adminsetroles"><td>admin</td><td><span class="m m-put">PUT</span></td><td class="path">/api/&lt;version&gt;/admin/users/:uid</td><td><span class="w w-admin">admin</span></td><td>admin service</td><td>yes</td><td class="h">account.UsersHandler.AdminSetRoles</td></tr>
+<tr data-area="ads" data-who="token" data-svc="both" data-lim="1" data-text="post /api/&lt;version&gt;/ads/reward gem.handler.adreward"><td>ads</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/ads/reward</td><td><span class="w w-token">token</span></td><td>both</td><td>yes</td><td class="h">gem.Handler.AdReward</td></tr>
+<tr data-area="auth" data-who="public" data-svc="both" data-lim="1" data-text="post /api/&lt;version&gt;/auth/login user.handler.loginemailpassword"><td>auth</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/auth/login</td><td><span class="w w-public">public</span></td><td>both</td><td>yes</td><td class="h">user.Handler.LoginEmailPassword</td></tr>
+<tr data-area="auth" data-who="public" data-svc="both" data-lim="1" data-text="post /api/&lt;version&gt;/auth/register user.handler.registeremailpassword"><td>auth</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/auth/register</td><td><span class="w w-public">public</span></td><td>both</td><td>yes</td><td class="h">user.Handler.RegisterEmailPassword</td></tr>
+<tr data-area="bond" data-who="token" data-svc="both" data-lim="1" data-text="get /api/&lt;version&gt;/bond bond.handler.state"><td>bond</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/bond</td><td><span class="w w-token">token</span></td><td>both</td><td>yes</td><td class="h">bond.Handler.State</td></tr>
+<tr data-area="bond" data-who="admin" data-svc="both" data-lim="1" data-text="post /api/&lt;version&gt;/bond/admin/set bond.handler.selfset"><td>bond</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/bond/admin/set</td><td><span class="w w-admin">admin</span></td><td>both</td><td>yes</td><td class="h">bond.Handler.SelfSet</td></tr>
+<tr data-area="bond" data-who="token" data-svc="both" data-lim="1" data-text="post /api/&lt;version&gt;/bond/report bond.handler.report"><td>bond</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/bond/report</td><td><span class="w w-token">token</span></td><td>both</td><td>yes</td><td class="h">bond.Handler.Report</td></tr>
+<tr data-area="bond" data-who="token" data-svc="both" data-lim="1" data-text="post /api/&lt;version&gt;/bond/visit bond.handler.visit"><td>bond</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/bond/visit</td><td><span class="w w-token">token</span></td><td>both</td><td>yes</td><td class="h">bond.Handler.Visit</td></tr>
+<tr data-area="gacha" data-who="token" data-svc="both" data-lim="1" data-text="get /api/&lt;version&gt;/gacha/ gacha.handler.state"><td>gacha</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/gacha/</td><td><span class="w w-token">token</span></td><td>both</td><td>yes</td><td class="h">gacha.Handler.State</td></tr>
+<tr data-area="gacha" data-who="admin" data-svc="both" data-lim="0" data-text="post /api/&lt;version&gt;/gacha/admin/free gacha.handler.adminfree"><td>gacha</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/gacha/admin/free</td><td><span class="w w-admin">admin</span></td><td>both</td><td></td><td class="h">gacha.Handler.AdminFree</td></tr>
+<tr data-area="gacha" data-who="token" data-svc="both" data-lim="1" data-text="post /api/&lt;version&gt;/gacha/draw gacha.handler.draw"><td>gacha</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/gacha/draw</td><td><span class="w w-token">token</span></td><td>both</td><td>yes</td><td class="h">gacha.Handler.Draw</td></tr>
+<tr data-area="gems" data-who="token" data-svc="both" data-lim="1" data-text="get /api/&lt;version&gt;/gems/ gem.handler.state"><td>gems</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/gems/</td><td><span class="w w-token">token</span></td><td>both</td><td>yes</td><td class="h">gem.Handler.State</td></tr>
+<tr data-area="gems" data-who="token" data-svc="both" data-lim="1" data-text="post /api/&lt;version&gt;/gems/boost/consume gem.handler.consumeboost"><td>gems</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/gems/boost/consume</td><td><span class="w w-token">token</span></td><td>both</td><td>yes</td><td class="h">gem.Handler.ConsumeBoost</td></tr>
+<tr data-area="gems" data-who="token" data-svc="both" data-lim="1" data-text="post /api/&lt;version&gt;/gems/spend gem.handler.spend"><td>gems</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/gems/spend</td><td><span class="w w-token">token</span></td><td>both</td><td>yes</td><td class="h">gem.Handler.Spend</td></tr>
+<tr data-area="iap" data-who="token" data-svc="both" data-lim="1" data-text="post /api/&lt;version&gt;/iap/purchase iap.handler.purchase"><td>iap</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/iap/purchase</td><td><span class="w w-token">token</span></td><td>both</td><td>yes</td><td class="h">iap.Handler.Purchase</td></tr>
+<tr data-area="news" data-who="token" data-svc="both" data-lim="0" data-text="get /api/&lt;version&gt;/news news.handler.list"><td>news</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/news</td><td><span class="w w-token">token</span></td><td>both</td><td></td><td class="h">news.Handler.List</td></tr>
+<tr data-area="pets" data-who="token" data-svc="both" data-lim="1" data-text="get /api/&lt;version&gt;/pets pet.handler.list"><td>pets</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/pets</td><td><span class="w w-token">token</span></td><td>both</td><td>yes</td><td class="h">pet.Handler.List</td></tr>
+<tr data-area="pets" data-who="admin" data-svc="both" data-lim="1" data-text="post /api/&lt;version&gt;/pets/admin/change pet.adminhandler.selfchange"><td>pets</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/pets/admin/change</td><td><span class="w w-admin">admin</span></td><td>both</td><td>yes</td><td class="h">pet.AdminHandler.SelfChange</td></tr>
+<tr data-area="quests" data-who="admin" data-svc="both" data-lim="0" data-text="post /api/&lt;version&gt;/quests/admin/reset quest.handler.reset"><td>quests</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/quests/admin/reset</td><td><span class="w w-admin">admin</span></td><td>both</td><td></td><td class="h">quest.Handler.Reset</td></tr>
+<tr data-area="quests" data-who="token" data-svc="both" data-lim="0" data-text="post /api/&lt;version&gt;/quests/complete-step quest.handler.completestep"><td>quests</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/quests/complete-step</td><td><span class="w w-token">token</span></td><td>both</td><td></td><td class="h">quest.Handler.CompleteStep</td></tr>
+<tr data-area="quests" data-who="token" data-svc="both" data-lim="0" data-text="get /api/&lt;version&gt;/quests/progress quest.handler.getprogress"><td>quests</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/quests/progress</td><td><span class="w w-token">token</span></td><td>both</td><td></td><td class="h">quest.Handler.GetProgress</td></tr>
+<tr data-area="redeem" data-who="admin" data-svc="both" data-lim="0" data-text="get /api/&lt;version&gt;/redeem/admin/codes redeem.handler.listcodes"><td>redeem</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/redeem/admin/codes</td><td><span class="w w-admin">admin</span></td><td>both</td><td></td><td class="h">redeem.Handler.ListCodes</td></tr>
+<tr data-area="redeem" data-who="admin" data-svc="both" data-lim="0" data-text="post /api/&lt;version&gt;/redeem/admin/codes redeem.handler.createcode"><td>redeem</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/redeem/admin/codes</td><td><span class="w w-admin">admin</span></td><td>both</td><td></td><td class="h">redeem.Handler.CreateCode</td></tr>
+<tr data-area="redeem" data-who="admin" data-svc="both" data-lim="0" data-text="post /api/&lt;version&gt;/redeem/admin/codes/disable redeem.handler.setdisabled"><td>redeem</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/redeem/admin/codes/disable</td><td><span class="w w-admin">admin</span></td><td>both</td><td></td><td class="h">redeem.Handler.SetDisabled</td></tr>
+<tr data-area="redeem" data-who="token" data-svc="both" data-lim="0" data-text="post /api/&lt;version&gt;/redeem/use redeem.handler.use"><td>redeem</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/redeem/use</td><td><span class="w w-token">token</span></td><td>both</td><td></td><td class="h">redeem.Handler.Use</td></tr>
+<tr data-area="save" data-who="admin" data-svc="both" data-lim="0" data-text="post /api/&lt;version&gt;/save/admin/reset save.handler.reset"><td>save</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/save/admin/reset</td><td><span class="w w-admin">admin</span></td><td>both</td><td></td><td class="h">save.Handler.Reset</td></tr>
+<tr data-area="save" data-who="token" data-svc="both" data-lim="0" data-text="get /api/&lt;version&gt;/save/load save.handler.load"><td>save</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/save/load</td><td><span class="w w-token">token</span></td><td>both</td><td></td><td class="h">save.Handler.Load</td></tr>
+<tr data-area="save" data-who="token" data-svc="both" data-lim="0" data-text="post /api/&lt;version&gt;/save/sync save.handler.sync"><td>save</td><td><span class="m m-post">POST</span></td><td class="path">/api/&lt;version&gt;/save/sync</td><td><span class="w w-token">token</span></td><td>both</td><td></td><td class="h">save.Handler.Sync</td></tr>
+<tr data-area="service" data-who="public" data-svc="both" data-lim="0" data-text="get /version (inline handler)"><td>service</td><td><span class="m m-get">GET</span></td><td class="path">/version</td><td><span class="w w-public">public</span></td><td>both</td><td></td><td class="h">(inline handler)</td></tr>
+<tr data-area="webhooks" data-who="public" data-svc="both" data-lim="0" data-text="get /api/&lt;version&gt;/webhooks/admob/ssv adssv.handler.callback"><td>webhooks</td><td><span class="m m-get">GET</span></td><td class="path">/api/&lt;version&gt;/webhooks/admob/ssv</td><td><span class="w w-public">public</span></td><td>both</td><td></td><td class="h">adssv.Handler.Callback</td></tr>
+</tbody>
+</table></div>
+<ul class="notes">
+<li>Who: <code>public</code> needs nothing; <code>token</code> needs a Firebase ID token; <code>admin</code> also needs the <code>admin</code> role in <code>users/{uid}.UserRoles</code>.</li>
+<li>Service: <code>both</code> is on the public service and the admin service (same image); <code>admin service</code> only when <code>ADMIN_ENABLED=true</code>.</li>
+<li>Limit: a per-player (or per-IP) rate limiter is in the chain. The numbers are in <code>internal/route/route_firebase.go</code>.</li>
+<li>Routes behind a missing handler or a switch (<code>bond.enabled</code>, <code>ADS_SSV_AD_UNITS</code>, <code>ADMIN_REGISTER_EMAIL</code>, <code>app.register_enabled</code>) are listed as if the switch were on.</li>
+<li>The request and response shapes are the Go types in each package&#39;s <code>model.go</code>; the Unity client mirrors them in its <code>DTO</code> classes.</li>
+</ul>
+<script>
+(function () {
+  var q = document.getElementById('q'), area = document.getElementById('area'), who = document.getElementById('who');
+  var svc = document.getElementById('svc'), lim = document.getElementById('lim'), count = document.getElementById('count');
+  var rows = Array.prototype.slice.call(document.querySelectorAll('tbody tr'));
+  function apply() {
+    var t = q.value.trim().toLowerCase(), n = 0;
+    rows.forEach(function (r) {
+      var ok = (!t || r.getAttribute('data-text').indexOf(t) > -1) &&
+        (!area.value || r.getAttribute('data-area') === area.value) &&
+        (!who.value || r.getAttribute('data-who') === who.value) &&
+        (!svc.value || r.getAttribute('data-svc') === svc.value) &&
+        (!lim.checked || r.getAttribute('data-lim') === '1');
+      r.hidden = !ok;
+      if (ok) n++;
+    });
+    count.textContent = n + ' of ' + rows.length + ' routes';
+  }
+  [q, area, who, svc, lim].forEach(function (el) { el.addEventListener('input', apply); el.addEventListener('change', apply); });
+  apply();
+})();
+</script>
+</main>
+</body>
+</html>

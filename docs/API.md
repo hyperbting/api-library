@@ -1,6 +1,6 @@
 # API routes
 
-Generated from the registered routes by `make api-doc`; do not edit by hand (a test fails when this file is stale).
+Generated from the registered routes by `make api-doc`; do not edit by hand (a test fails when this file is stale). A searchable version is in [API.html](API.html).
 
 - **Who**: `public` needs nothing; `token` needs a Firebase ID token; `admin` also needs the `admin` role in `users/{uid}.UserRoles`.
 - **Service**: `both` is on the public service and the admin service (same image); `admin service` only when `ADMIN_ENABLED=true`.
