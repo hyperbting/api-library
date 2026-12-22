@@ -1093,6 +1093,9 @@ func TestHometownAccessories(t *testing.T) {
 	want := map[string][2]string{ // id: {slot, rarity}
 		"acc_hat_newsboy": {"Hat", "Common"}, "acc_torso_hivis": {"Torso", "Rare"},
 		"acc_back_tote": {"Back", "Rare"}, "acc_waist_toolbelt": {"Waist", "Rare"},
+		// the second set (pool v27, 2026-12-22)
+		"acc_torso_sandwichboard": {"Torso", "Rare"}, "acc_hat_papercap": {"Hat", "Common"},
+		"acc_neck_tapemeasure": {"Neck", "Common"}, "acc_held_duster": {"Held", "Common"},
 	}
 	found := map[string]bool{}
 	for tier, accs := range cat.accsByTier {

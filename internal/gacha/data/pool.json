@@ -1,5 +1,5 @@
 {
-  "version": 26,
+  "version": 27,
   "rows": {
     "character": {
       "freeIntervalSeconds": 14400,
@@ -158,6 +158,10 @@
     { "id": "acc_held_daisy", "slot": "Held", "rarity": "Common", "fits": ["all"] },
     { "id": "acc_held_croissant", "slot": "Held", "rarity": "Common", "fits": ["all"] },
     { "id": "acc_butt_heartpatch", "slot": "Butt", "rarity": "Rare", "fits": ["all"] },
-    { "id": "acc_butt_luckycoin", "slot": "Butt", "rarity": "Rare", "fits": ["all"] }
+    { "id": "acc_butt_luckycoin", "slot": "Butt", "rarity": "Rare", "fits": ["all"] },
+    { "id": "acc_torso_sandwichboard", "slot": "Torso", "rarity": "Rare", "fits": ["biped"] },
+    { "id": "acc_hat_papercap", "slot": "Hat", "rarity": "Common", "fits": ["all"] },
+    { "id": "acc_neck_tapemeasure", "slot": "Neck", "rarity": "Common", "fits": ["biped"] },
+    { "id": "acc_held_duster", "slot": "Held", "rarity": "Common", "fits": ["biped"] }
   ]
 }
