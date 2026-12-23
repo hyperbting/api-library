@@ -1,5 +1,5 @@
 {
-  "version": 27,
+  "version": 28,
   "rows": {
     "character": {
       "freeIntervalSeconds": 14400,
@@ -162,6 +162,10 @@
     { "id": "acc_torso_sandwichboard", "slot": "Torso", "rarity": "Rare", "fits": ["biped"] },
     { "id": "acc_hat_papercap", "slot": "Hat", "rarity": "Common", "fits": ["all"] },
     { "id": "acc_neck_tapemeasure", "slot": "Neck", "rarity": "Common", "fits": ["biped"] },
-    { "id": "acc_held_duster", "slot": "Held", "rarity": "Common", "fits": ["biped"] }
+    { "id": "acc_held_duster", "slot": "Held", "rarity": "Common", "fits": ["biped"] },
+    { "id": "acc_back_ladder", "slot": "Back", "rarity": "Rare", "fits": ["biped"] },
+    { "id": "acc_torso_firecoat", "slot": "Torso", "rarity": "Rare", "fits": ["biped"] },
+    { "id": "acc_held_stoppaddle", "slot": "Held", "rarity": "Common", "fits": ["biped"] },
+    { "id": "acc_neck_stethoscope", "slot": "Neck", "rarity": "Common", "fits": ["biped"] }
   ]
 }

@@ -1059,6 +1059,9 @@ func TestCivicAccessories(t *testing.T) {
 	want := map[string][2]string{ // id: {slot, rarity}
 		"acc_hat_firehelmet": {"Hat", "Rare"}, "acc_hat_policecap": {"Hat", "Rare"}, "acc_hat_nursecap": {"Hat", "Common"},
 		"acc_neck_whistle": {"Neck", "Common"}, "acc_waist_satchel": {"Waist", "Common"},
+		// the second set (pool v28, 2026-12-23)
+		"acc_back_ladder": {"Back", "Rare"}, "acc_torso_firecoat": {"Torso", "Rare"},
+		"acc_held_stoppaddle": {"Held", "Common"}, "acc_neck_stethoscope": {"Neck", "Common"},
 	}
 	found := map[string]bool{}
 	for tier, accs := range cat.accsByTier {
